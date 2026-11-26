@@ -1,5 +1,7 @@
 # Live Match Tagger
 
+**[Apri Live Match Tagger sul telefono o sul PC](https://kkvara.github.io/live-match-tagger/)**
+
 Una postazione di telecronaca per segnare gli eventi di una partita e copiarli nella descrizione della diretta YouTube. Il tempo mostrato è quello dello streaming. Tutti i dati restano nel browser del dispositivo.
 
 ## Perché nasce
@@ -121,8 +123,8 @@ Il registro npm non era raggiungibile nell’ambiente di consegna. Per rendere l
 | Persistenza, navigazione, doppio tocco, modifica, TXT e appunti | Verificati in Chrome, inclusi capitoli sopra un’ora, cambio squadra e conservazione dei nominativi storici |
 | Più di 20 eventi e backup | Verificati la vista Live limitata a 20, l’archivio completo di 22 eventi, il rifiuto del file errato e il ripristino dopo conferma |
 | File HTML per PC senza rete | Verificati la chiusura di Chrome, la riapertura dello stesso profilo, il recupero del cronometro e il salvataggio di un nuovo evento |
-| Build standard e suite Vitest con i pacchetti npm del progetto | Predisposte per l’esecuzione locale e in GitHub Actions. Il blocco del registro ha impedito l’esecuzione qui |
-| PWA offline tramite service worker su HTTPS, Safari/WebKit, installazione reale | Da verificare sul sito pubblicato. Il server HTTP di loopback non era raggiungibile dalla finestra di test |
+| Build standard, Vitest e Playwright | Completati con successo nel [workflow di pubblicazione](https://github.com/kkvara/live-match-tagger/actions/runs/45863706504) |
+| Sito pubblico HTTPS e cache della PWA | Verificati l’apertura della postazione Live e il messaggio «Pronta per l’uso offline» sul sito pubblicato. L’installazione dalla Home resta da verificare su telefoni fisici. |
 | Blocco schermo, passaggio tra app, wake lock e vibrazione su telefoni reali | Da verificare su iPhone e Android fisici |
 
 ### Prova sul telefono prima della prima diretta
