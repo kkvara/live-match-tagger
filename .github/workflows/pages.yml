@@ -1,19 +1,40 @@
-name: Importa i sorgenti iniziali
+name: Pubblica Live Match Tagger
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
 jobs:
-  import:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Verifica ed estrai i file del progetto
-        run: |
-          echo 'a2624e0ee13c83bc658e58a82007dc97a31a207ce808828facd68f1499de6597  sorgenti-iniziali.zip' | sha256sum --check
-          unzip -q sorgenti-iniziali.zip
-          git add src public scripts tests
-          git rm sorgenti-iniziali.zip
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Importa sorgenti, icone e test di Live Match Tagger'
-          git push origin HEAD:main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run test:e2e
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Pubblica
+        id: deployment
+        uses: actions/deploy-pages@v4
