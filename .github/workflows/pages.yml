@@ -1,0 +1,19 @@
+name: Importa i sorgenti iniziali
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verifica ed estrai i file del progetto
+        run: |
+          echo 'a2624e0ee13c83bc658e58a82007dc97a31a207ce808828facd68f1499de6597  sorgenti-iniziali.zip' | sha256sum --check
+          unzip -q sorgenti-iniziali.zip
+          git add src public scripts tests
+          git rm sorgenti-iniziali.zip
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Importa sorgenti, icone e test di Live Match Tagger'
+          git push origin HEAD:main
