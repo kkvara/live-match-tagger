@@ -1,0 +1,256 @@
+export const actions = [
+  'Tiro',
+  'Gol',
+  'Espulsione',
+  'Occasione',
+  'Parata',
+  'Altro',
+] as const
+export const generalTitles = [
+  'Inizio diretta',
+  "Fischio d'inizio",
+  'Fine primo tempo',
+  'Inizio secondo tempo',
+  'Fine partita',
+]
+export type Action = (typeof actions)[number]
+export type Status = 'idle' | 'running' | 'paused' | 'stopped'
+export type Clock = { status: Status; baseMs: number; since: number | null }
+export type Player = { id: string; name: string; number: number }
+export type Team = {
+  id: string
+  name: string
+  color: string
+  players: Player[]
+}
+export type EventBase = {
+  id: string
+  seconds: number
+  original: number
+  created: number
+}
+export type Sport = EventBase & {
+  kind: 'sport'
+  action: Action
+  custom: string
+  teamId: string
+  teamName: string
+  playerId: string | null
+  playerName: string
+}
+export type General = EventBase & { kind: 'general'; title: string }
+export type Tag = Sport | General
+export type Match = {
+  id: string
+  created: number
+  home: Team
+  away: Team
+  clock: Clock
+  started: boolean
+  events: Tag[]
+}
+export type Settings = {
+  offset: number
+  theme: 'auto' | 'light' | 'dark'
+  wake: boolean
+  haptic: boolean
+}
+export type Data = {
+  version: 1
+  teams: Team[]
+  matches: Match[]
+  active: string | null
+  settings: Settings
+}
+export const uid = () => crypto.randomUUID()
+export const emptyClock = (): Clock => ({
+  status: 'idle',
+  baseMs: 0,
+  since: null,
+})
+export const emptyData = (): Data => ({
+  version: 1,
+  teams: [],
+  matches: [],
+  active: null,
+  settings: { offset: 15, theme: 'auto', wake: true, haptic: true },
+})
+export const statusText: Record<Status, string> = {
+  idle: 'Non avviato',
+  running: 'Live',
+  paused: 'In pausa',
+  stopped: 'Terminato',
+}
+export function elapsed(clock: Clock, now = Date.now()) {
+  return (
+    clock.baseMs + (clock.since === null ? 0 : Math.max(0, now - clock.since))
+  )
+}
+export function setClock(
+  clock: Clock,
+  status: Status,
+  now = Date.now(),
+): Clock {
+  if (status === 'idle') return emptyClock()
+  return {
+    status,
+    baseMs: elapsed(clock, now),
+    since: status === 'running' ? now : null,
+  }
+}
+export function correctClock(
+  clock: Clock,
+  seconds: number,
+  now = Date.now(),
+): Clock {
+  return {
+    ...clock,
+    baseMs: seconds * 1000,
+    since: clock.status === 'running' ? now : null,
+  }
+}
+export function time(seconds: number) {
+  const s = Math.max(0, Math.floor(seconds)),
+    h = Math.floor(s / 3600),
+    m = Math.floor(s / 60) % 60
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return (h ? pad(h) + ':' : '') + pad(m) + ':' + pad(s % 60)
+}
+export function parseTime(value: string) {
+  const parts = value.trim().split(':')
+  if (
+    parts.length < 2 ||
+    parts.length > 3 ||
+    !parts.every((p, i) =>
+      i === 0 ? /^\d{1,6}$/.test(p) : /^[0-5]\d$/.test(p),
+    )
+  )
+    throw Error('Inserisci un tempo nel formato MM:SS o HH:MM:SS.')
+  return parts.reduce((n, p) => n * 60 + Number(p), 0)
+}
+export function createMatch(home: Team, away: Team, now = Date.now()): Match {
+  if (home.id === away.id) throw Error('Seleziona due squadre diverse.')
+  return {
+    id: uid(),
+    created: now,
+    home: structuredClone(home),
+    away: structuredClone(away),
+    clock: emptyClock(),
+    started: false,
+    events: [],
+  }
+}
+export function start(m: Match, now = Date.now()) {
+  if (m.clock.status === 'running') return
+  if (!m.started) {
+    m.events.push({
+      id: uid(),
+      kind: 'general',
+      title: 'Inizio diretta',
+      seconds: 0,
+      original: 0,
+      created: now,
+    })
+    m.started = true
+  }
+  m.clock = setClock(m.clock, 'running', now)
+}
+export const tickSeconds = (m: Match, now = Date.now()) =>
+  Math.floor(elapsed(m.clock, now) / 1000)
+export const adjusted = (s: number, offset: number) => Math.max(0, s - offset)
+export const unknownPlayerName = 'Giocatore sconosciuto'
+
+export function eventPlayerName(team: Team, playerId: string | null) {
+  if (playerId === null) return unknownPlayerName
+  return team.players.find((p) => p.id === playerId)?.name
+}
+
+export function sporting(
+  m: Match,
+  teamId: string,
+  action: Action,
+  playerId: string | null,
+  custom: string,
+  offset: number,
+  now: number,
+): Sport {
+  const team = [m.home, m.away].find((t) => t.id === teamId),
+    playerName = team && eventPlayerName(team, playerId)
+  if (!team || !playerName || !actions.includes(action))
+    throw Error('Seleziona squadra, azione e giocatore.')
+  if (action === 'Altro' && !custom.trim())
+    throw Error('Scrivi la descrizione dell’evento.')
+  const original = tickSeconds(m, now)
+  return {
+    id: uid(),
+    kind: 'sport',
+    teamId,
+    teamName: team.name,
+    playerId,
+    playerName,
+    action,
+    custom: action === 'Altro' ? custom.trim() : '',
+    seconds: adjusted(original, offset),
+    original,
+    created: now,
+  }
+}
+export const description = (e: Tag) =>
+  e.kind === 'general'
+    ? e.title
+    : (e.action === 'Altro' ? e.custom : e.action) +
+      ' ' +
+      e.teamName +
+      ' - ' +
+      e.playerName
+export function chapters(events: Tag[]) {
+  const sorted = [...events].sort((a, b) => a.seconds - b.seconds)
+  const warnings: string[] = []
+  if (sorted[0]?.seconds !== 0) warnings.push('Manca un capitolo a 00:00.')
+  if (sorted.length < 3) warnings.push('Servono almeno tre capitoli.')
+  for (let i = 1; i < sorted.length; i++) {
+    const a = sorted[i - 1].seconds,
+      b = sorted[i].seconds
+    if (a === b) warnings.push('Timestamp duplicato a ' + time(b) + '.')
+    else if (b - a < 10)
+      warnings.push('Meno di 10 secondi tra ' + time(a) + ' e ' + time(b) + '.')
+  }
+  return {
+    text: sorted.map((e) => time(e.seconds) + ' ' + description(e)).join('\n'),
+    warnings: [...new Set(warnings)],
+  }
+}
+export function savePlayer(team: Team, player: Player) {
+  if (
+    !player.name.trim() ||
+    !Number.isInteger(player.number) ||
+    player.number < 0 ||
+    player.number > 999
+  )
+    throw Error('Inserisci un nome e un numero tra 0 e 999.')
+  if (
+    team.players.some((p) => p.id !== player.id && p.number === player.number)
+  )
+    throw Error('Numero di maglia già assegnato a questa squadra.')
+  const i = team.players.findIndex((p) => p.id === player.id)
+  if (i === -1) team.players.push(player)
+  else team.players[i] = player
+  team.players.sort((a, b) => a.number - b.number)
+}
+export function sampleTeams(): [Team, Team] {
+  const names = [
+    ['Esposito', 'Russo', 'Romano', 'Rossi', 'Marino', 'De Luca'],
+    ['Ferrara', 'Gallo', 'Greco', 'Conti', 'Costa', 'Bruno'],
+  ]
+  const make = (i: number) => ({
+    id: uid(),
+    name: ['Portici', 'Lifeissoccer'][i],
+    color: ['#2672c8', '#ae4c36'][i],
+    players: names[i].map((name, j) => ({
+      id: uid(),
+      name,
+      number: [1, 4, 7, 8, 10, 11][j],
+    })),
+  })
+  return [make(0), make(1)]
+}

@@ -1,0 +1,92 @@
+import { actions, unknownPlayerName, type Data } from './domain'
+type Obj = Record<string, unknown>
+const obj = (v: unknown): v is Obj =>
+  v !== null && typeof v === 'object' && !Array.isArray(v)
+const str = (v: unknown): v is string =>
+  typeof v === 'string' && v.trim().length > 0 && !/[\r\n\u0000]/.test(v)
+const nat = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
+const list = (v: unknown, test: (value: unknown) => boolean): v is Obj[] =>
+  Array.isArray(v) &&
+  v.every(test) &&
+  new Set(v.map((x) => x.id)).size === v.length
+const player = (p: unknown) =>
+  obj(p) && str(p.id) && str(p.name) && nat(p.number) && p.number <= 999
+function team(t: unknown): t is Obj {
+  return (
+    obj(t) &&
+    str(t.id) &&
+    str(t.name) &&
+    typeof t.color === 'string' &&
+    /^#[0-9a-f]{6}$/i.test(t.color) &&
+    list(t.players, player) &&
+    new Set(t.players.map((p) => p.number)).size === t.players.length
+  )
+}
+function match(m: unknown) {
+  if (
+    !obj(m) ||
+    !str(m.id) ||
+    !nat(m.created) ||
+    typeof m.started !== 'boolean' ||
+    !team(m.home) ||
+    !team(m.away) ||
+    m.home.id === m.away.id ||
+    !obj(m.clock)
+  )
+    return false
+  const c = m.clock,
+    teams = [m.home, m.away]
+  if (
+    !nat(c.baseMs) ||
+    !['running', 'paused', 'stopped', 'idle'].includes(String(c.status)) ||
+    (c.status === 'running' ? !nat(c.since) : c.since !== null)
+  )
+    return false
+  return list(m.events, (e) => {
+    if (
+      !obj(e) ||
+      !str(e.id) ||
+      !nat(e.seconds) ||
+      !nat(e.original) ||
+      !nat(e.created)
+    )
+      return false
+    if (e.kind === 'general') return str(e.title)
+    const t = teams.find((x) => x.id === e.teamId),
+      p = (t?.players as Obj[] | undefined)?.find((x) => x.id === e.playerId)
+    return (
+      e.kind === 'sport' &&
+      actions.some((a) => a === e.action) &&
+      !!t &&
+      (e.playerId === null ? e.playerName === unknownPlayerName : !!p) &&
+      str(e.playerName) &&
+      str(e.teamName) &&
+      typeof e.custom === 'string' &&
+      (e.action !== 'Altro' || str(e.custom))
+    )
+  })
+}
+export function validateBackup(v: unknown): Data {
+  if (
+    !obj(v) ||
+    v.version !== 1 ||
+    !list(v.teams, team) ||
+    !list(v.matches, match) ||
+    !(v.active === null || v.matches.some((m) => m.id === v.active))
+  )
+    throw Error(
+      'Backup non valido: controlla versione, rose, partite ed eventi.',
+    )
+  const s = v.settings
+  if (
+    !obj(s) ||
+    !nat(s.offset) ||
+    s.offset > 3600 ||
+    !['auto', 'light', 'dark'].includes(String(s.theme)) ||
+    typeof s.wake !== 'boolean' ||
+    typeof s.haptic !== 'boolean'
+  )
+    throw Error('Il backup contiene impostazioni non valide.')
+  return v as unknown as Data
+}

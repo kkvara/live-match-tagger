@@ -1,0 +1,407 @@
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import {
+  Timer,
+  Play,
+  Pause,
+  Square,
+  RotateCcw,
+  Pencil,
+  Check,
+  Plus,
+  Shirt,
+  BookmarkPlus,
+  Clock3,
+  SlidersHorizontal,
+  Radio,
+} from 'lucide-react'
+import {
+  actions,
+  eventPlayerName,
+  unknownPlayerName,
+  adjusted,
+  correctClock,
+  elapsed,
+  parseTime,
+  setClock,
+  sporting,
+  start,
+  statusText,
+  time,
+  type Action,
+  type Match,
+  type Settings,
+  type Team,
+} from './domain'
+import { ActionIcon, Badge, Modal } from './ui'
+import { EventList, updateMatch } from './Events'
+import type { Save } from './useWorkspace'
+export function useNow(running: boolean) {
+  const [n, S] = useState(() => Date.now())
+  useEffect(() => {
+    const tick = () => S(Date.now())
+    tick()
+    if (!running) return
+    const timer = setInterval(tick, 200)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [running])
+  return n
+}
+export function Live({
+  m,
+  settings,
+  save,
+  setup,
+  notify,
+}: {
+  m?: Match
+  settings: Settings
+  save: Save
+  setup: () => void
+  notify: (s: string) => void
+}) {
+  const [side, select] = useState<'home' | 'away'>('home'),
+    [action, A] = useState<Action | null>(null),
+    [playerId, P] = useState<string | null>(''),
+    [custom, C] = useState(''),
+    [fix, F] = useState(false)
+  const [stamp, T] = useState(''),
+    [error, E] = useState(''),
+    [busy, B] = useState(false),
+    guard = useRef(false)
+  const status = m?.clock.status ?? 'idle',
+    now = useNow(status === 'running'),
+    seconds = m ? Math.floor(elapsed(m.clock, now) / 1000) : 0,
+    team = m?.[side],
+    playerName = team && eventPlayerName(team, playerId),
+    ready = !!(
+      team &&
+      action &&
+      playerName &&
+      (action !== 'Altro' || custom.trim())
+    )
+  const preview = ready
+    ? (action === 'Altro' ? custom : action) +
+      ' ' +
+      team!.name +
+      ' - ' +
+      playerName
+    : 'Seleziona azione e giocatore'
+  async function clock(command: 'running' | 'paused' | 'stopped' | 'idle') {
+    if (!m) {
+      setup()
+      return
+    }
+    if (
+      command === 'idle' &&
+      !confirm(
+        'Azzerare il cronometro? Gli eventi registrati saranno conservati.',
+      )
+    )
+      return
+    const t = Date.now()
+    await save((d) => {
+      const x = updateMatch(d, m.id)
+      if (command === 'running') start(x, t)
+      else x.clock = setClock(x.clock, command, t)
+    })
+  }
+  async function confirmEvent() {
+    if (!ready || !m || !team || !action || guard.current) return
+    guard.current = true
+    B(true)
+    const t = Date.now()
+    const ok = await save((d) => {
+      const match = updateMatch(d, m.id)
+      match.events.push(
+        sporting(
+          match,
+          team.id,
+          action,
+          playerId,
+          custom,
+          d.settings.offset,
+          t,
+        ),
+      )
+    })
+    if (ok) {
+      A(null)
+      P('')
+      C('')
+      notify('Evento registrato')
+      if (settings.haptic) navigator.vibrate?.(28)
+    }
+    B(false)
+    guard.current = false
+  }
+  function teamButton(key: 'home' | 'away', t?: Team) {
+    const active = !!m && side === key
+    return (
+      <button
+        aria-pressed={active}
+        className={'teambtn ' + (active ? 'selected' : '')}
+        style={
+          {
+            '--club': t?.color ?? (key === 'home' ? '#3678b0' : '#b65b43'),
+          } as CSSProperties
+        }
+        onClick={() => {
+          if (!m) {
+            setup()
+            return
+          }
+          select(key)
+          if (key !== side) P('')
+        }}
+      >
+        <Badge team={t} />
+        <span>
+          <small>{key === 'home' ? 'Casa' : 'Ospiti'}</small>
+          <strong>
+            {t?.name ?? (key === 'home' ? 'Squadra di casa' : 'Squadra ospite')}
+          </strong>
+        </span>
+        {active ? <Check size={16} /> : <span className="selectcircle" />}
+      </button>
+    )
+  }
+  return (
+    <>
+      <div className="pagehead">
+        <div>
+          <h1>Postazione live</h1>
+          <p>
+            {m
+              ? m.home.name + ' – ' + m.away.name
+              : 'Registra gli eventi della diretta'}
+          </p>
+        </div>
+        <button className="softbtn" onClick={setup}>
+          <Plus size={16} />
+          Nuova partita
+        </button>
+      </div>
+      <section className="clockpanel" aria-label="Cronometro della diretta">
+        <div className="pitch" aria-hidden="true">
+          <i />
+          <b />
+          <span />
+        </div>
+        <div className="clockleft">
+          <div className="clocklabel">
+            <Radio size={16} /> Minutaggio della diretta
+          </div>
+          <div className="clockdigits">{time(seconds)}</div>
+        </div>
+        <div className="clockright">
+          <div className={'status ' + status}>
+            <i />
+            {statusText[status]}
+          </div>
+          <div className="clockcontrols">
+            <button
+              className="start"
+              disabled={status === 'running'}
+              onClick={() => void clock('running')}
+            >
+              <Play size={15} />
+              {status === 'paused' || status === 'stopped'
+                ? 'Riprendi'
+                : 'Avvia'}
+            </button>
+            <button
+              disabled={status !== 'running'}
+              onClick={() => void clock('paused')}
+            >
+              <Pause size={15} />
+              Pausa
+            </button>
+            <button
+              disabled={!m || status === 'idle' || status === 'stopped'}
+              onClick={() => void clock('stopped')}
+            >
+              <Square size={13} />
+              Stop
+            </button>
+            <button disabled={!m} onClick={() => void clock('idle')}>
+              <RotateCcw size={15} />
+              Reset
+            </button>
+          </div>
+        </div>
+      </section>
+      <div className="workgrid">
+        <section className="panel composer">
+          <div className="sectionhead">
+            <h2>
+              <BookmarkPlus />
+              Registra evento
+            </h2>
+            <button
+              disabled={!m}
+              className="icon"
+              title="Correggi minutaggio"
+              aria-label="Correggi minutaggio"
+              onClick={() => {
+                T(time(seconds))
+                E('')
+                F(true)
+              }}
+            >
+              <SlidersHorizontal size={17} />
+            </button>
+          </div>
+          <div className="block">
+            <h3>Seleziona squadra</h3>
+            <div className="twoteams">
+              {teamButton('home', m?.home)}
+              {teamButton('away', m?.away)}
+            </div>
+          </div>
+          <div className="block">
+            <h3>Azione</h3>
+            <div className="actiongrid">
+              {actions.map((a) => (
+                <button
+                  key={a}
+                  disabled={!m}
+                  aria-pressed={a === action}
+                  className={'action ' + (a === action ? 'selected' : '')}
+                  onClick={() => A(a)}
+                >
+                  <span className={'actionicon a' + actions.indexOf(a)}>
+                    <ActionIcon action={a} />
+                  </span>
+                  {a}
+                </button>
+              ))}
+            </div>
+            {action === 'Altro' && (
+              <label className="customfield">
+                Descrizione dell’azione
+                <input
+                  autoFocus
+                  maxLength={180}
+                  value={custom}
+                  onChange={(e) => C(e.target.value)}
+                />
+              </label>
+            )}
+          </div>
+          <div className="block">
+            <div className="rowhead">
+              <h3>Giocatori{team ? ' · ' + team.name : ''}</h3>
+              <small>{team?.players.length ?? 0} in rosa</small>
+            </div>
+            {team ? (
+              <>
+                {team.players.length > 0 && (
+                  <div className="players">
+                    {[...team.players]
+                      .sort((a, b) => a.number - b.number)
+                      .map((p) => (
+                        <button
+                          key={p.id}
+                          aria-pressed={playerId === p.id}
+                          onClick={() => P(p.id)}
+                          className={p.id === playerId ? 'chosen' : ''}
+                        >
+                          <span className="shirt">{p.number}</span>
+                          <span>{p.name}</span>
+                          {p.id === playerId && <Check size={15} />}
+                        </button>
+                      ))}
+                  </div>
+                )}
+                <button
+                  className={
+                    'softbtn unknown-player' +
+                    (playerId === null ? ' chosen' : '')
+                  }
+                  aria-pressed={playerId === null}
+                  onClick={() => P(null)}
+                >
+                  <Shirt size={16} aria-hidden="true" />
+                  {unknownPlayerName}
+                  {playerId === null && <Check size={15} />}
+                </button>
+              </>
+            ) : (
+              <div className="no-players">
+                <Shirt size={19} />
+                Scegli due squadre per visualizzare la rosa.
+                <button className="linkbtn" onClick={setup}>
+                  Configura
+                </button>
+              </div>
+            )}
+          </div>
+          <div className="confirmarea">
+            <div className="rowhead">
+              <span className="overline">Anteprima evento</span>
+              <small className="offset">
+                <Clock3 size={13} /> −{settings.offset} s
+              </small>
+            </div>
+            <p>
+              <time>{time(adjusted(seconds, settings.offset))}</time> {preview}
+            </p>
+            <button
+              className="primary"
+              disabled={!ready || busy}
+              onClick={() => void confirmEvent()}
+            >
+              <Check size={18} />
+              Conferma evento
+            </button>
+          </div>
+        </section>
+        <EventList m={m} save={save} notify={notify} />
+      </div>
+      {fix && m && (
+        <Modal title="Correggi minutaggio" close={() => F(false)}>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault()
+              try {
+                const s = parseTime(stamp),
+                  t = Date.now()
+                if (
+                  await save((d) => {
+                    const x = updateMatch(d, m.id)
+                    x.clock = correctClock(x.clock, s, t)
+                  })
+                )
+                  F(false)
+              } catch (err) {
+                E((err as Error).message)
+              }
+            }}
+          >
+            <label>
+              Tempo della diretta
+              <input
+                autoFocus
+                value={stamp}
+                onChange={(e) => T(e.target.value)}
+              />
+            </label>
+            <p className="hint">
+              Usa MM:SS o HH:MM:SS. I capitoli già registrati mantengono il loro
+              minutaggio.
+            </p>
+            {error && <p className="error">{error}</p>}
+            <button className="primary">
+              <Timer size={16} />
+              Salva minutaggio
+            </button>
+          </form>
+        </Modal>
+      )}
+    </>
+  )
+}
