@@ -214,6 +214,9 @@ test('aggiunge in diretta un ospite e registra anche un nome fuori rosa', async 
   await btn(page, 'Tiro').click()
   await page.getByLabel('Nome fuori rosa').fill('Andrea Neri')
   await btn(page, 'Conferma evento').click()
+  await expect(page.locator('.entry').first()).toContainText(
+    'Tiro Lifeissoccer - Andrea Neri',
+  )
   await page.reload()
   await expect(page.locator('.timeline h2')).toHaveText(
     'Portici - Lifeissoccer',
