@@ -266,12 +266,11 @@ export function savePlayer(team: Team, player: Player) {
 export function saveTeamPlayer(d: Data, teamId: string, player: Player) {
   const team = d.teams.find((t) => t.id === teamId)
   if (!team) throw Error('Squadra non disponibile.')
-  const adding = !team.players.some((p) => p.id === player.id)
   const match = d.matches.find((m) => m.id === d.active)
-  if (adding && match && match.clock.status !== 'stopped') {
+  if (match && match.clock.status !== 'stopped') {
     const side = [match.home, match.away].find((t) => t.id === teamId)
     if (side) {
-      if (side.players.some((p) => p.number === player.number))
+      if (side.players.some((p) => p.id !== player.id && p.number === player.number))
         throw Error('Numero di maglia già assegnato nella partita in corso.')
       savePlayer(side, { ...player })
     }
