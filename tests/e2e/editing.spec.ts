@@ -10,7 +10,7 @@ test('copia capitoli, modifica ed elimina evento, reset, protezione sessione', a
   )
   const b = (n: string) => page.getByRole('button', { name: n, exact: true })
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-  await page.goto('/')
+  await page.goto('./')
   await b('Nuova partita').click()
   await b('Usa le squadre di esempio').click()
   await b('Avvia').click()
@@ -34,7 +34,7 @@ test('copia capitoli, modifica ed elimina evento, reset, protezione sessione', a
   page.once('dialog', (d) => d.accept())
   await b('Reset').click()
   await expect(page.locator('.clockdigits')).toHaveText('00:00')
-  await expect(page.locator('.entry')).toHaveCount(2)
+  await expect(page.locator('.entry')).toHaveCount(1)
   await page.locator('.entry').first().click()
   await page
     .getByRole('combobox', { name: 'Squadra', exact: true })
@@ -52,12 +52,12 @@ test('copia capitoli, modifica ed elimina evento, reset, protezione sessione', a
   await page.locator('.entry').first().click()
   page.once('dialog', (d) => d.accept())
   await b('Elimina evento').click()
-  await expect(page.locator('.entry')).toHaveCount(1)
+  await expect(page.locator('.entry')).toHaveCount(0)
   await b('Nuova partita').click()
   page.once('dialog', (d) => d.dismiss())
   await b('Prepara partita').click()
   await b('Chiudi').click()
-  await expect(page.locator('.entry')).toHaveCount(1)
+  await expect(page.locator('.entry')).toHaveCount(0)
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

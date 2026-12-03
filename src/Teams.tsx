@@ -1,7 +1,13 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Plus, Pencil, Trash2, Shirt, ChevronRight, Check } from 'lucide-react'
 import { Badge, Empty, Modal } from './ui'
-import { savePlayer, uid, type Team, type Player, type Data } from './domain'
+import {
+  saveTeamPlayer,
+  uid,
+  type Team,
+  type Player,
+  type Data,
+} from './domain'
 import type { Save } from './useWorkspace'
 const colors = [
   '#2672c8',
@@ -204,9 +210,7 @@ function Roster({
       setError('Numero di maglia già assegnato a questa squadra.')
       return
     }
-    if (
-      await save((d) => savePlayer(d.teams.find((t) => t.id === team.id)!, p))
-    ) {
+    if (await save((d) => saveTeamPlayer(d, team.id, p))) {
       clear()
       notify('Giocatore salvato')
     }

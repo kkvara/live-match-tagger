@@ -1,4 +1,4 @@
-import { actions, unknownPlayerName, type Data } from './domain'
+import { actions, type Data } from './domain'
 type Obj = Record<string, unknown>
 const obj = (v: unknown): v is Obj =>
   v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -59,7 +59,7 @@ function match(m: unknown) {
       e.kind === 'sport' &&
       actions.some((a) => a === e.action) &&
       !!t &&
-      (e.playerId === null ? e.playerName === unknownPlayerName : !!p) &&
+      (e.playerId === null || !!p) &&
       str(e.playerName) &&
       str(e.teamName) &&
       typeof e.custom === 'string' &&

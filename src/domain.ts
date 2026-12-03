@@ -7,7 +7,6 @@ export const actions = [
   'Altro',
 ] as const
 export const generalTitles = [
-  'Inizio diretta',
   "Fischio d'inizio",
   'Fine primo tempo',
   'Inizio secondo tempo',
@@ -144,9 +143,9 @@ export function start(m: Match, now = Date.now()) {
   if (m.clock.status === 'running') return
   if (!m.started) {
     m.events.push({
-      id: uid(),
+      id: openingId(m),
       kind: 'general',
-      title: 'Inizio diretta',
+      title: matchTitle(m),
       seconds: 0,
       original: 0,
       created: now,
@@ -160,8 +159,12 @@ export const tickSeconds = (m: Match, now = Date.now()) =>
 export const adjusted = (s: number, offset: number) => Math.max(0, s - offset)
 export const unknownPlayerName = 'Giocatore sconosciuto'
 
-export function eventPlayerName(team: Team, playerId: string | null) {
-  if (playerId === null) return unknownPlayerName
+export function eventPlayerName(
+  team: Team,
+  playerId: string | null,
+  manualName = '',
+) {
+  if (playerId === null) return manualName.trim() || unknownPlayerName
   return team.players.find((p) => p.id === playerId)?.name
 }
 
@@ -173,9 +176,10 @@ export function sporting(
   custom: string,
   offset: number,
   now: number,
+  manualName = '',
 ): Sport {
   const team = [m.home, m.away].find((t) => t.id === teamId),
-    playerName = team && eventPlayerName(team, playerId)
+    playerName = team && eventPlayerName(team, playerId, manualName)
   if (!team || !playerName || !actions.includes(action))
     throw Error('Seleziona squadra, azione e giocatore.')
   if (action === 'Altro' && !custom.trim())
@@ -203,20 +207,42 @@ export const description = (e: Tag) =>
       e.teamName +
       ' - ' +
       e.playerName
-export function chapters(events: Tag[]) {
-  const sorted = [...events].sort((a, b) => a.seconds - b.seconds)
+export const matchTitle = (m: Match) => m.home.name + ' - ' + m.away.name
+
+const openingId = (m: Match) => 'opening:' + m.id
+
+// Version 1 originally stored the opening chapter as a general event.
+export function matchEvents(m: Match) {
+  const opening =
+    m.events.find((e) => e.id === openingId(m)) ??
+    (m.started &&
+      m.events.find(
+        (e) =>
+          e.kind === 'general' &&
+          e.title === 'Inizio diretta' &&
+          e.original === 0 &&
+          e.seconds === 0,
+      ))
+  return m.events.filter((e) => e !== opening)
+}
+
+export function chapters(m: Match) {
+  const sorted = matchEvents(m).sort((a, b) => a.seconds - b.seconds)
   const warnings: string[] = []
-  if (sorted[0]?.seconds !== 0) warnings.push('Manca un capitolo a 00:00.')
-  if (sorted.length < 3) warnings.push('Servono almeno tre capitoli.')
-  for (let i = 1; i < sorted.length; i++) {
-    const a = sorted[i - 1].seconds,
+  const lines = sorted.map((e) => time(e.seconds) + ' ' + description(e))
+  if (m.started || sorted.length) lines.unshift('00:00 ' + matchTitle(m))
+  if (!lines.length) warnings.push('Manca un capitolo a 00:00.')
+  if (lines.length < 3) warnings.push('Servono almeno tre capitoli.')
+  for (let i = 0; i < sorted.length; i++) {
+    const a = sorted[i - 1]?.seconds ?? 0,
       b = sorted[i].seconds
     if (a === b) warnings.push('Timestamp duplicato a ' + time(b) + '.')
     else if (b - a < 10)
       warnings.push('Meno di 10 secondi tra ' + time(a) + ' e ' + time(b) + '.')
   }
   return {
-    text: sorted.map((e) => time(e.seconds) + ' ' + description(e)).join('\n'),
+    text: lines.join('\n'),
+    count: lines.length,
     warnings: [...new Set(warnings)],
   }
 }
@@ -236,6 +262,21 @@ export function savePlayer(team: Team, player: Player) {
   if (i === -1) team.players.push(player)
   else team.players[i] = player
   team.players.sort((a, b) => a.number - b.number)
+}
+export function saveTeamPlayer(d: Data, teamId: string, player: Player) {
+  const team = d.teams.find((t) => t.id === teamId)
+  if (!team) throw Error('Squadra non disponibile.')
+  const adding = !team.players.some((p) => p.id === player.id)
+  const match = d.matches.find((m) => m.id === d.active)
+  if (adding && match && match.clock.status !== 'stopped') {
+    const side = [match.home, match.away].find((t) => t.id === teamId)
+    if (side) {
+      if (side.players.some((p) => p.number === player.number))
+        throw Error('Numero di maglia già assegnato nella partita in corso.')
+      savePlayer(side, { ...player })
+    }
+  }
+  savePlayer(team, player)
 }
 export function sampleTeams(): [Team, Team] {
   const names = [

@@ -66,6 +66,7 @@ export function Live({
   const [side, select] = useState<'home' | 'away'>('home'),
     [action, A] = useState<Action | null>(null),
     [playerId, P] = useState<string | null>(''),
+    [manualName, setManualName] = useState(''),
     [custom, C] = useState(''),
     [fix, F] = useState(false)
   const [stamp, T] = useState(''),
@@ -76,7 +77,7 @@ export function Live({
     now = useNow(status === 'running'),
     seconds = m ? Math.floor(elapsed(m.clock, now) / 1000) : 0,
     team = m?.[side],
-    playerName = team && eventPlayerName(team, playerId),
+    playerName = team && eventPlayerName(team, playerId, manualName),
     ready = !!(
       team &&
       action &&
@@ -125,10 +126,12 @@ export function Live({
           custom,
           d.settings.offset,
           t,
+          manualName,
         ),
       )
     })
     if (ok) {
+      setManualName('')
       A(null)
       P('')
       C('')
@@ -155,7 +158,10 @@ export function Live({
             return
           }
           select(key)
-          if (key !== side) P('')
+          if (key !== side) {
+            P('')
+            setManualName('')
+          }
         }}
       >
         <Badge team={t} />
@@ -174,11 +180,7 @@ export function Live({
       <div className="pagehead">
         <div>
           <h1>Postazione live</h1>
-          <p>
-            {m
-              ? m.home.name + ' – ' + m.away.name
-              : 'Registra gli eventi della diretta'}
-          </p>
+          {!m && <p>Registra gli eventi della diretta</p>}
         </div>
         <button className="softbtn" onClick={setup}>
           <Plus size={16} />
@@ -307,7 +309,10 @@ export function Live({
                         <button
                           key={p.id}
                           aria-pressed={playerId === p.id}
-                          onClick={() => P(p.id)}
+                          onClick={() => {
+                            P(p.id)
+                            setManualName('')
+                          }}
                           className={p.id === playerId ? 'chosen' : ''}
                         >
                           <span className="shirt">{p.number}</span>
@@ -320,15 +325,31 @@ export function Live({
                 <button
                   className={
                     'softbtn unknown-player' +
-                    (playerId === null ? ' chosen' : '')
+                    (playerId === null && !manualName.trim() ? ' chosen' : '')
                   }
-                  aria-pressed={playerId === null}
-                  onClick={() => P(null)}
+                  aria-pressed={playerId === null && !manualName.trim()}
+                  onClick={() => {
+                    P(null)
+                    setManualName('')
+                  }}
                 >
                   <Shirt size={16} aria-hidden="true" />
                   {unknownPlayerName}
-                  {playerId === null && <Check size={15} />}
+                  {playerId === null && !manualName.trim() && (
+                    <Check size={15} />
+                  )}
                 </button>
+                <label>
+                  Nome fuori rosa
+                  <input
+                    maxLength={100}
+                    value={manualName}
+                    onChange={(e) => {
+                      setManualName(e.target.value)
+                      P(e.target.value.trim() ? null : '')
+                    }}
+                  />
+                </label>
               </>
             ) : (
               <div className="no-players">

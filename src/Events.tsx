@@ -17,6 +17,8 @@ import {
   actions,
   unknownPlayerName,
   chapters,
+  matchEvents,
+  matchTitle,
   description,
   generalTitles,
   parseTime,
@@ -51,7 +53,7 @@ export function EventList({
   const [edit, E] = useState<string | null>(null),
     [general, G] = useState(false),
     [exp, X] = useState(false)
-  const events = [...(m?.events ?? [])].reverse(),
+  const events = m ? matchEvents(m).reverse() : [],
     visible = all ? events : events.slice(0, 20)
   const selected = m?.events.find((e) => e.id === edit)
   return (
@@ -59,7 +61,11 @@ export function EventList({
       <div className="sectionhead">
         <h2>
           <ListVideo />
-          {all ? 'Eventi della partita' : 'Ultimi eventi'}
+          {m && !all
+            ? matchTitle(m)
+            : all
+              ? 'Eventi della partita'
+              : 'Ultimi eventi'}
         </h2>
         <span className="count">{events.length}</span>
       </div>
@@ -77,10 +83,10 @@ export function EventList({
             if (
               m &&
               (await save((d) => {
-                const list = updateMatch(d, m.id).events
-                if (list.at(-1)?.id !== last.id)
+                const match = updateMatch(d, m.id)
+                if (matchEvents(match).at(-1)?.id !== last.id)
                   throw Error('Elenco aggiornato. Riprova.')
-                list.pop()
+                match.events = match.events.filter((e) => e.id !== last.id)
               }))
             )
               notify('Ultimo evento annullato')
@@ -158,7 +164,7 @@ function GeneralForm({
   notify: (s: string) => void
   close: () => void
 }) {
-  const [name, N] = useState(generalTitles[1]),
+  const [name, N] = useState(generalTitles[0]),
     [custom, C] = useState(''),
     [manual, T] = useState(''),
     [error, F] = useState(''),
@@ -257,6 +263,13 @@ function EditEvent({
     [title, N] = useState(tag.kind === 'general' ? tag.title : tag.custom),
     [team, S] = useState(tag.kind === 'sport' ? tag.teamId : m.home.id),
     [player, P] = useState(tag.kind === 'sport' ? tag.playerId : ''),
+    [manualName, setManualName] = useState(
+      tag.kind === 'sport' &&
+        tag.playerId === null &&
+        tag.playerName !== unknownPlayerName
+        ? tag.playerName
+        : '',
+    ),
     [action, A] = useState<Action>(tag.kind === 'sport' ? tag.action : 'Tiro'),
     [error, F] = useState('')
   const roster = team === m.home.id ? m.home : m.away
@@ -267,7 +280,16 @@ function EditEvent({
         tag.kind === 'general'
           ? { ...tag, title: title.trim(), seconds }
           : {
-              ...sporting(m, team, action, player, title, 0, tag.created),
+              ...sporting(
+                m,
+                team,
+                action,
+                player,
+                title,
+                0,
+                tag.created,
+                manualName,
+              ),
               id: tag.id,
               original: tag.original,
               seconds,
@@ -311,6 +333,7 @@ function EditEvent({
               <select
                 value={team}
                 onChange={(e) => {
+                  setManualName('')
                   S(e.target.value)
                   P('')
                 }}
@@ -347,7 +370,9 @@ function EditEvent({
                 }
               >
                 <option value="">Seleziona giocatore</option>
-                <option value="unknown">{unknownPlayerName}</option>
+                <option value="unknown">
+                  Fuori rosa / {unknownPlayerName}
+                </option>
                 {roster.players.map((p) => (
                   <option key={p.id} value={'id:' + p.id}>
                     {p.number} · {p.name}
@@ -355,6 +380,16 @@ function EditEvent({
                 ))}
               </select>
             </label>
+            {player === null && (
+              <label>
+                Nome fuori rosa (facoltativo)
+                <input
+                  maxLength={100}
+                  value={manualName}
+                  onChange={(e) => setManualName(e.target.value)}
+                />
+              </label>
+            )}
           </>
         )}
         {(tag.kind === 'general' || action === 'Altro') && (
@@ -393,14 +428,12 @@ function EditEvent({
   )
 }
 function Export({ m, close }: { m: Match; close: () => void }) {
-  const { text, warnings } = chapters(m.events),
+  const { text, warnings, count } = chapters(m),
     [copied, C] = useState(false),
     [error, F] = useState('')
   return (
     <Modal title="Esporta capitoli YouTube" close={close}>
-      <p className="intro">
-        {m.home.name} – {m.away.name} · {m.events.length} capitoli
-      </p>
+      <p className="intro">{count} capitoli</p>
       <label>
         Anteprima del testo
         <textarea

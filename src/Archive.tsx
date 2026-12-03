@@ -8,7 +8,15 @@ import {
   Bookmark,
   ChevronRight,
 } from 'lucide-react'
-import { elapsed, setClock, statusText, time, type Data } from './domain'
+import {
+  elapsed,
+  matchEvents,
+  matchTitle,
+  setClock,
+  statusText,
+  time,
+  type Data,
+} from './domain'
 import { Empty, Modal, Badge } from './ui'
 import { EventList, updateMatch } from './Events'
 import type { Save } from './useWorkspace'
@@ -93,7 +101,7 @@ export function Archive({
                   <Clock3 size={13} />
                   {time(elapsed(m.clock, now) / 1000)}
                   <Bookmark size={13} />
-                  {m.events.length}
+                  {matchEvents(m).length}
                 </small>
               </div>
               <span className="count">{statusText[m.clock.status]}</span>
@@ -113,10 +121,7 @@ export function Archive({
         )}
       </section>
       {selected && (
-        <Modal
-          title={selected.home.name + ' – ' + selected.away.name}
-          close={() => S('')}
-        >
+        <Modal title={matchTitle(selected)} close={() => S('')}>
           <p className="intro">
             {new Date(selected.created).toLocaleString('it-IT')} ·{' '}
             {statusText[selected.clock.status]} ·{' '}

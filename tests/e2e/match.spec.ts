@@ -1,8 +1,9 @@
+import { readFile } from 'node:fs/promises'
 import { test, expect, type Page } from '@playwright/test'
 const btn = (p: Page, name: string) =>
   p.getByRole('button', { name, exact: true })
 async function demo(p: Page) {
-  await p.goto('/')
+  await p.goto('./')
   await btn(p, 'Nuova partita').click()
   await btn(p, 'Usa le squadre di esempio').click()
   await expect(btn(p, 'Casa Portici')).toBeVisible()
@@ -31,7 +32,7 @@ test('giocatore sconosciuto, cambio squadra, esportazione e attribuzione success
   await page.reload()
   await btn(page, 'Esporta capitoli YouTube').click()
   await expect(page.getByLabel('Anteprima del testo')).toHaveValue(
-    '00:00 Inizio diretta\n24:23 Gol Lifeissoccer - Giocatore sconosciuto',
+    '00:00 Portici - Lifeissoccer\n24:23 Gol Lifeissoccer - Giocatore sconosciuto',
   )
   await btn(page, 'Chiudi').click()
   await page.locator('.entry').first().click()
@@ -55,7 +56,7 @@ test('diretta, quattro tocchi, anticipo, correzione, recupero e TXT', async ({
   await btn(page, 'Gol').click()
   await btn(page, '8 Rossi').click()
   await btn(page, 'Conferma evento').dblclick({ delay: 0 })
-  await expect(page.locator('.entry')).toHaveCount(2)
+  await expect(page.locator('.entry')).toHaveCount(1)
   await expect(page.locator('.entry').first()).toContainText('24:23')
   await expect(btn(page, 'Conferma evento')).toBeDisabled()
   await btn(page, 'Tiro').click()
@@ -65,13 +66,13 @@ test('diretta, quattro tocchi, anticipo, correzione, recupero e TXT', async ({
   await expect(btn(page, 'Conferma evento')).toBeDisabled()
   await page.reload()
   await expect(page.locator('.clockdigits')).toHaveText('24:38')
-  await expect(page.locator('.entry')).toHaveCount(2)
+  await expect(page.locator('.entry')).toHaveCount(1)
   await page.locator('.entry').first().click()
   await page.getByLabel('Minutaggio del capitolo').fill('24:10')
   await btn(page, 'Salva modifiche').click()
   await btn(page, 'Esporta capitoli YouTube').click()
   await expect(page.getByLabel('Anteprima del testo')).toHaveValue(
-    '00:00 Inizio diretta\n24:10 Gol Portici - Rossi',
+    '00:00 Portici - Lifeissoccer\n24:10 Gol Portici - Rossi',
   )
   const dl = page.waitForEvent('download')
   await btn(page, 'Scarica TXT').click()
@@ -80,7 +81,7 @@ test('diretta, quattro tocchi, anticipo, correzione, recupero e TXT', async ({
 test('crea squadre e rose, rifiuta doppioni, conserva le copie storiche', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('./')
   await btn(page, 'Squadre').click()
   for (const [team, player] of [
     ['Casa FC', 'Rossi'],
@@ -187,5 +188,60 @@ test('21 eventi, capitolo generale, archivio completo, backup con conferma', asy
   await btn(page, 'Chiudi').click()
   await btn(page, 'Archivio').click()
   await page.locator('.matchrow').click()
-  await expect(page.locator('.entry')).toHaveCount(22)
+  await expect(page.locator('.entry')).toHaveCount(21)
+})
+
+test('aggiunge in diretta un ospite e registra anche un nome fuori rosa', async ({
+  page,
+}) => {
+  await demo(page)
+  await btn(page, 'Avvia').click()
+  await adjust(page, '12:00')
+  await btn(page, 'Squadre').click()
+  await page.locator('.teamrow').filter({ hasText: 'Lifeissoccer' }).click()
+  await page.getByLabel('Numero', { exact: true }).fill('19')
+  await page.getByLabel('Giocatore', { exact: true }).fill('Bianchi')
+  await btn(page, 'Aggiungi giocatore').click()
+  await expect(page.locator('.rosterrow').last()).toContainText('Bianchi')
+  await btn(page, 'Live').click()
+  await expect(page.locator('.clockdigits')).toHaveText(/12:\d\d/)
+  await expect(btn(page, 'Pausa')).toBeEnabled()
+  await expect(btn(page, '19 Bianchi')).toHaveCount(0)
+  await btn(page, 'Ospiti Lifeissoccer').click()
+  await btn(page, 'Gol').click()
+  await btn(page, '19 Bianchi').click()
+  await btn(page, 'Conferma evento').click()
+  await btn(page, 'Tiro').click()
+  await page.getByLabel('Nome fuori rosa').fill('Andrea Neri')
+  await btn(page, 'Conferma evento').click()
+  await page.reload()
+  await expect(page.locator('.timeline h2')).toHaveText(
+    'Portici - Lifeissoccer',
+  )
+  await expect(page.locator('.entry').first()).toContainText(
+    'Tiro Lifeissoccer - Andrea Neri',
+  )
+  await expect(page.locator('.entry').last()).toContainText(
+    'Gol Lifeissoccer - Bianchi',
+  )
+  await page.locator('.entry').first().click()
+  await expect(
+    page.getByRole('dialog').getByLabel('Nome fuori rosa (facoltativo)'),
+  ).toHaveValue('Andrea Neri')
+  await page.getByLabel('Minutaggio del capitolo').fill('15:30')
+  await btn(page, 'Salva modifiche').click()
+  await btn(page, 'Esporta capitoli YouTube').click()
+  const preview = await page.getByLabel('Anteprima del testo').inputValue()
+  expect(preview.split('\n')).toEqual([
+    '00:00 Portici - Lifeissoccer',
+    expect.stringMatching(/Gol Lifeissoccer - Bianchi$/),
+    '15:30 Tiro Lifeissoccer - Andrea Neri',
+  ])
+  const downloading = page.waitForEvent('download')
+  await btn(page, 'Scarica TXT').click()
+  const file = await downloading
+  expect(await readFile((await file.path())!, 'utf8')).toBe(preview)
+  await btn(page, 'Chiudi').click()
+  await btn(page, 'Ospiti Lifeissoccer').click()
+  await expect(page.locator('.players')).not.toContainText('Andrea Neri')
 })
