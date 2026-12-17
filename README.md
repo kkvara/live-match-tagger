@@ -33,8 +33,8 @@ Per provare su PC la versione web installabile, usa **Avvia-Windows.cmd** con No
 
 ## Durante una partita
 
-- **Squadre** permette di creare, rinominare e colorare una squadra. Dopo l’aggiunta di un giocatore il cursore torna al numero per inserire subito il successivo. I numeri sono unici all’interno della stessa rosa.
-- **Nuova partita** crea una copia delle due rose. Le correzioni alle squadre salvate valgono per le partite preparate in seguito. Configura le rose prima della diretta.
+- **Squadre** permette di creare, rinominare e colorare una squadra. Dopo l’aggiunta di un giocatore il cursore torna al numero per inserire subito il successivo. Il numero è facoltativo. Lascia il campo vuoto anche per più giocatori. In Live compariranno in fondo con un trattino. Lo zero è un numero valido e i numeri assegnati devono essere unici nella rosa. Nei backup JSON usa `"number": null` per chi non ha la maglia. I vecchi numeri provvisori restano invariati finché non li cancelli.
+- **Nuova partita** crea una copia delle due rose. Le aggiunte e le modifiche a nome e maglia in **Squadre** si riflettono anche in **Live** nella partita attiva, finché non viene fermata con Stop. Le altre partite e gli eventi già registrati conservano i dati originali.
 - **Avvia**, **Pausa**, **Riprendi**, **Stop** e **Reset** governano il cronometro. Puoi correggere il tempo con l’icona dei cursori accanto a *Registra evento*. Il reset conserva gli eventi. Anche dopo il reset, la stessa partita riceve al massimo un capitolo iniziale automatico.
 - Se lo streaming prosegue durante l’intervallo, usa **Evento generale → Fine primo tempo** e lascia correre il cronometro. Quando riprende il gioco registra **Inizio secondo tempo**. Puoi anche inserire un capitolo libero con un minutaggio manuale.
 - Ogni evento sportivo conserva il tempo reale della conferma e quello corretto con l’anticipo impostato. L’anteprima si aggiorna durante la selezione. La conferma blocca il timestamp, mantiene la squadra e libera azione e giocatore.
@@ -93,7 +93,9 @@ Riferimento per l’installazione PWA: https://web.dev/learn/pwa/installation/
 
 ## Aggiornamenti
 
-Modifica i sorgenti, esegui i test e invia i cambiamenti su `main`. Il service worker in attesa lascia proseguire la sessione già aperta. Dopo la partita chiudi tutte le finestre dell’app e riaprila online per ricevere la nuova versione. Mantieni lo stesso dominio, il percorso Pages e il nome del database. Per futuri cambi di schema, aggiungi una migrazione Dexie e conserva il supporto ai backup precedenti. È possibile esportare un backup prima di ogni aggiornamento.
+Su GitHub Pages apri **Impostazioni → Cerca aggiornamenti**. Se una nuova versione è pronta, premi **Aggiorna ora**. Conferma prima gli eventi in bozza. L’app salva i dati locali e ricarica la pagina dopo l’attivazione del nuovo service worker. Il cronometro continua a contare dal timestamp salvato. Se il salvataggio fallisce l’aggiornamento si interrompe.
+
+Per passare da una versione senza pulsante, apri l’app online e chiudi tutte le finestre dell’app una volta scaricata la nuova versione. Riaprila dallo stesso collegamento. Mantieni lo stesso dominio, il percorso Pages e il nome del database. Per futuri cambi di schema, aggiungi una migrazione Dexie e conserva il supporto ai backup precedenti. È possibile esportare un backup prima di ogni aggiornamento.
 
 ## Architettura
 

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import {
   actions,
+  byShirt,
   eventPlayerName,
   unknownPlayerName,
   adjusted,
@@ -304,7 +305,7 @@ export function Live({
                 {team.players.length > 0 && (
                   <div className="players">
                     {[...team.players]
-                      .sort((a, b) => a.number - b.number)
+                      .sort(byShirt)
                       .map((p) => (
                         <button
                           key={p.id}
@@ -315,7 +316,7 @@ export function Live({
                           }}
                           className={p.id === playerId ? 'chosen' : ''}
                         >
-                          <span className="shirt">{p.number}</span>
+                          <span className="shirt">{p.number ?? '—'}</span>
                           <span>{p.name}</span>
                           {p.id === playerId && <Check size={15} />}
                         </button>

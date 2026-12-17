@@ -375,7 +375,7 @@ function EditEvent({
                 </option>
                 {roster.players.map((p) => (
                   <option key={p.id} value={'id:' + p.id}>
-                    {p.number} · {p.name}
+                    {p.number === null ? '' : p.number + ' · '}{p.name}
                   </option>
                 ))}
               </select>

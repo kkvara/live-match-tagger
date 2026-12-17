@@ -203,10 +203,10 @@ function Roster({
     e.preventDefault()
     const p: Player = {
       id: editing || uid(),
-      number: Number(num),
+      number: num === '' ? null : Number(num),
       name: name.trim(),
     }
-    if (team.players.some((x) => x.id !== p.id && x.number === p.number)) {
+    if (p.number !== null && team.players.some((x) => x.id !== p.id && x.number === p.number)) {
       setError('Numero di maglia già assegnato a questa squadra.')
       return
     }
@@ -220,12 +220,14 @@ function Roster({
       <p className="subline">
         <Shirt size={16} /> Rosa · {team.players.length} giocatori
       </p>
+      <small id="shirt-help">Puoi lasciare il numero vuoto e aggiungerlo durante la partita.</small>
       <form className="playerform" onSubmit={submit}>
         <label>
           Numero
           <input
             ref={focus}
-            required
+            placeholder="—"
+            aria-describedby="shirt-help"
             type="number"
             min="0"
             max="999"
@@ -261,14 +263,14 @@ function Roster({
       )}
       {team.players.map((p) => (
         <div className="rosterrow" key={p.id}>
-          <span className="shirt">{p.number}</span>
+          <span className="shirt">{p.number ?? '—'}</span>
           <strong>{p.name}</strong>
           <button
             className="icon"
             aria-label={'Modifica ' + p.name}
             onClick={() => {
               setEditing(p.id)
-              setNum(String(p.number))
+              setNum(String(p.number ?? ''))
               setName(p.name)
               setError('')
               focus.current?.focus()

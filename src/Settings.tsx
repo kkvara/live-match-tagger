@@ -1,3 +1,4 @@
+import { useAppUpdate } from './useAppUpdate'
 import { useEffect, useRef, useState } from 'react'
 import { Download, Upload, Smartphone, CheckCircle2 } from 'lucide-react'
 import { validateBackup } from './backup'
@@ -65,13 +66,28 @@ export function Settings({
   const [offset, O] = useState(String(data.settings.offset)),
     [error, E] = useState(''),
     file = useRef<HTMLInputElement>(null)
+  const app = useAppUpdate(save)
   function update<K extends keyof Prefs>(key: K, value: Prefs[K]) {
     return save((d) => {
       d.settings[key] = value
     })
   }
   return (
-    <Modal title="Impostazioni" close={close}>
+    <Modal title="Impostazioni" close={() => { if (!app.busy) close() }}>
+      {app.supported && (
+        <div className="settinggroup">
+          <h3>Aggiornamenti</h3>
+          <button className="softbtn" disabled={app.busy} onClick={app.run}>
+            {app.ready ? 'Aggiorna ora' : 'Cerca aggiornamenti'}
+          </button>
+          <p role="status" className="hint">
+            {app.message || (app.ready
+              ? 'Nuova versione disponibile. L’app salverà i dati e si ricaricherà. Il timer continua. Conferma prima eventuali eventi in bozza.'
+              : 'Puoi verificare la versione senza interrompere la partita.')}
+          </p>
+        </div>
+      )}
+      <div inert={app.busy}>
       <h3>Durante la diretta</h3>
       <form
         className="inlineform"
@@ -219,6 +235,7 @@ export function Settings({
           <CheckCircle2 size={16} />
           {offline}
         </p>
+      </div>
       </div>
     </Modal>
   )

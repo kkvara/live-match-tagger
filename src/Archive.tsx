@@ -133,7 +133,7 @@ export function Archive({
               <div key={t.id}>
                 <strong>{t.name}</strong>
                 <p>
-                  {t.players.map((p) => p.number + ' ' + p.name).join(' · ') ||
+                  {t.players.map((p) => p.number === null ? p.name : p.number + ' ' + p.name).join(' · ') ||
                     'Rosa vuota'}
                 </p>
               </div>

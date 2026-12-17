@@ -197,3 +197,24 @@ it('legge il vecchio capitolo iniziale e conserva il nome libero nel backup v1',
   )
   expect(restored.events).toEqual(m.events)
 })
+
+it('ammette più maglie assenti, mantiene lo zero e valida anche la copia live', () => {
+  const d = emptyData()
+  const [home, away] = sampleTeams()
+  const m = createMatch(home, away)
+  d.teams = [home, away]
+  d.matches = [m]
+  d.active = m.id
+  start(m, 100000)
+  for (const id of ['a', 'b']) saveTeamPlayer(d, home.id, { id, name: id, number: null })
+  expect(m.home.players.slice(-2).map(p => p.number)).toEqual([null, null])
+  expect(validateBackup(JSON.parse(JSON.stringify(d)))).toEqual(d)
+  saveTeamPlayer(d, home.id, { id: 'a', name: 'a', number: 0 })
+  expect(m.home.players[0].number).toBe(0)
+  expect(() => saveTeamPlayer(d, home.id, { id: 'b', name: 'b', number: 0 })).toThrow()
+  for (const number of [undefined, '1', -1, 1000, 1.5, 0]) {
+    const bad = structuredClone(d)
+    Object.assign(bad.matches[0].home.players.at(-1)!, { number })
+    expect(() => validateBackup(bad)).toThrow()
+  }
+})

@@ -15,7 +15,7 @@ export const generalTitles = [
 export type Action = (typeof actions)[number]
 export type Status = 'idle' | 'running' | 'paused' | 'stopped'
 export type Clock = { status: Status; baseMs: number; since: number | null }
-export type Player = { id: string; name: string; number: number }
+export type Player = { id: string; name: string; number: number | null }
 export type Team = {
   id: string
   name: string
@@ -246,22 +246,25 @@ export function chapters(m: Match) {
     warnings: [...new Set(warnings)],
   }
 }
+export function byShirt(a: Player, b: Player) {
+  return (a.number ?? 1000) - (b.number ?? 1000)
+}
 export function savePlayer(team: Team, player: Player) {
   if (
     !player.name.trim() ||
-    !Number.isInteger(player.number) ||
-    player.number < 0 ||
-    player.number > 999
+    (player.number !== null &&
+      (!Number.isInteger(player.number) || player.number < 0 || player.number > 999))
   )
-    throw Error('Inserisci un nome e un numero tra 0 e 999.')
+    throw Error('Inserisci un nome. Il numero facoltativo deve essere tra 0 e 999.')
   if (
+    player.number !== null &&
     team.players.some((p) => p.id !== player.id && p.number === player.number)
   )
     throw Error('Numero di maglia già assegnato a questa squadra.')
   const i = team.players.findIndex((p) => p.id === player.id)
   if (i === -1) team.players.push(player)
   else team.players[i] = player
-  team.players.sort((a, b) => a.number - b.number)
+  team.players.sort(byShirt)
 }
 export function saveTeamPlayer(d: Data, teamId: string, player: Player) {
   const team = d.teams.find((t) => t.id === teamId)
@@ -270,7 +273,7 @@ export function saveTeamPlayer(d: Data, teamId: string, player: Player) {
   if (match && match.clock.status !== 'stopped') {
     const side = [match.home, match.away].find((t) => t.id === teamId)
     if (side) {
-      if (side.players.some((p) => p.id !== player.id && p.number === player.number))
+      if (player.number !== null && side.players.some((p) => p.id !== player.id && p.number === player.number))
         throw Error('Numero di maglia già assegnato nella partita in corso.')
       savePlayer(side, { ...player })
     }

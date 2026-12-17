@@ -11,7 +11,11 @@ const list = (v: unknown, test: (value: unknown) => boolean): v is Obj[] =>
   v.every(test) &&
   new Set(v.map((x) => x.id)).size === v.length
 const player = (p: unknown) =>
-  obj(p) && str(p.id) && str(p.name) && nat(p.number) && p.number <= 999
+  obj(p) && str(p.id) && str(p.name) && (p.number === null || (nat(p.number) && p.number <= 999))
+function uniqueShirts(players: Obj[]) {
+  const numbers = players.map((p) => p.number).filter((n) => n !== null)
+  return new Set(numbers).size === numbers.length
+}
 function team(t: unknown): t is Obj {
   return (
     obj(t) &&
@@ -20,7 +24,7 @@ function team(t: unknown): t is Obj {
     typeof t.color === 'string' &&
     /^#[0-9a-f]{6}$/i.test(t.color) &&
     list(t.players, player) &&
-    new Set(t.players.map((p) => p.number)).size === t.players.length
+    uniqueShirts(t.players)
   )
 }
 function match(m: unknown) {
