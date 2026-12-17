@@ -1,3 +1,4 @@
+import { LeagueSelect } from './LeagueSelect'
 import { useState } from 'react'
 import { ListPlus, Users, Play } from 'lucide-react'
 import {
@@ -22,8 +23,16 @@ export function Setup({
   manage: () => void
   done: () => void
 }) {
-  const [home, H] = useState(data.teams[0]?.id ?? ''),
-    [away, A] = useState(data.teams[1]?.id ?? ''),
+  const [leagueId, setLeague] = useState(
+    data.teams.length
+      ? (data.teams[0].leagueId ?? '')
+      : (data.leagues?.[0]?.id ?? ''),
+  )
+  const teamsIn = (id: string) =>
+    data.teams.filter((t) => (t.leagueId ?? '') === id)
+  const eligible = teamsIn(leagueId)
+  const [home, H] = useState(eligible[0]?.id ?? ''),
+    [away, A] = useState(eligible[1]?.id ?? ''),
     [busy, B] = useState(false)
   async function create(demo = false) {
     if (busy) return
@@ -43,6 +52,7 @@ export function Setup({
       let teams: [Team, Team]
       if (demo) {
         teams = sampleTeams()
+        for (const t of teams) t.leagueId = leagueId || undefined
         d.teams.push(...teams)
       } else {
         const h = d.teams.find((t) => t.id === home),
@@ -50,7 +60,11 @@ export function Setup({
         if (!h || !a) throw Error('Seleziona due squadre salvate.')
         teams = [h, a]
       }
-      const match = createMatch(...teams)
+      const match = createMatch(
+        ...teams,
+        Date.now(),
+        d.leagues?.find((l) => l.id === leagueId),
+      )
       d.matches.push(match)
       d.active = match.id
     })
@@ -66,6 +80,21 @@ export function Setup({
           void create()
         }}
       >
+        <LeagueSelect
+          leagues={data.leagues}
+          value={leagueId}
+          choose={(id) => {
+            setLeague(id)
+            H(teamsIn(id)[0]?.id ?? '')
+            A(teamsIn(id)[1]?.id ?? '')
+          }}
+        />
+        {eligible.length < 2 && (
+          <p>
+            Servono due squadre. Puoi creare campionati e assegnare le rose in
+            Squadre.
+          </p>
+        )}
         <label>
           Squadra di casa
           <select
@@ -76,7 +105,7 @@ export function Setup({
             }}
           >
             <option value="">Seleziona squadra</option>
-            {data.teams.map((t) => (
+            {eligible.map((t) => (
               <option value={t.id} key={t.id}>
                 {t.name}
               </option>
@@ -87,7 +116,7 @@ export function Setup({
           Squadra ospite
           <select value={away} onChange={(e) => A(e.target.value)}>
             <option value="">Seleziona squadra</option>
-            {data.teams
+            {eligible
               .filter((t) => t.id !== home)
               .map((t) => (
                 <option value={t.id} key={t.id}>

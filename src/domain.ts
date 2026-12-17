@@ -15,8 +15,15 @@ export const generalTitles = [
 export type Action = (typeof actions)[number]
 export type Status = 'idle' | 'running' | 'paused' | 'stopped'
 export type Clock = { status: Status; baseMs: number; since: number | null }
-export type Player = { id: string; name: string; number: number | null }
+export type League = { id: string; name: string }
+export type Player = {
+  surname?: string
+  id: string
+  name: string
+  number: number | null
+}
 export type Team = {
+  leagueId?: string
   id: string
   name: string
   color: string
@@ -40,6 +47,8 @@ export type Sport = EventBase & {
 export type General = EventBase & { kind: 'general'; title: string }
 export type Tag = Sport | General
 export type Match = {
+  league?: League
+  notes?: Record<string, string>
   id: string
   created: number
   home: Team
@@ -49,12 +58,14 @@ export type Match = {
   events: Tag[]
 }
 export type Settings = {
+  lineup?: boolean
   offset: number
   theme: 'auto' | 'light' | 'dark'
   wake: boolean
   haptic: boolean
 }
 export type Data = {
+  leagues?: League[]
   version: 1
   teams: Team[]
   matches: Match[]
@@ -127,10 +138,18 @@ export function parseTime(value: string) {
     throw Error('Inserisci un tempo nel formato MM:SS o HH:MM:SS.')
   return parts.reduce((n, p) => n * 60 + Number(p), 0)
 }
-export function createMatch(home: Team, away: Team, now = Date.now()): Match {
+export function createMatch(
+  home: Team,
+  away: Team,
+  now = Date.now(),
+  league?: League,
+): Match {
+  if (home.leagueId !== league?.id || away.leagueId !== league?.id)
+    throw Error('Seleziona due squadre dello stesso campionato.')
   if (home.id === away.id) throw Error('Seleziona due squadre diverse.')
   return {
     id: uid(),
+    ...(league ? { league: { ...league } } : {}),
     created: now,
     home: structuredClone(home),
     away: structuredClone(away),
@@ -207,7 +226,8 @@ export const description = (e: Tag) =>
       e.teamName +
       ' - ' +
       e.playerName
-export const matchTitle = (m: Match) => m.home.name + ' - ' + m.away.name
+export const matchTitle = (m: Match) =>
+  m.home.name + ' - ' + m.away.name + (m.league ? ' | ' + m.league.name : '')
 
 const openingId = (m: Match) => 'opening:' + m.id
 
@@ -230,10 +250,9 @@ export function chapters(m: Match) {
   const sorted = matchEvents(m).sort((a, b) => a.seconds - b.seconds)
   const warnings: string[] = []
   const lines = sorted.map((e) => time(e.seconds) + ' ' + description(e))
-  if (m.started || sorted.length) lines.unshift('00:00 ' + matchTitle(m))
-  if (!lines.length) warnings.push('Manca un capitolo a 00:00.')
+  if (sorted[0]?.seconds !== 0) warnings.push('Manca un capitolo a 00:00.')
   if (lines.length < 3) warnings.push('Servono almeno tre capitoli.')
-  for (let i = 0; i < sorted.length; i++) {
+  for (let i = 1; i < sorted.length; i++) {
     const a = sorted[i - 1]?.seconds ?? 0,
       b = sorted[i].seconds
     if (a === b) warnings.push('Timestamp duplicato a ' + time(b) + '.')
@@ -241,7 +260,7 @@ export function chapters(m: Match) {
       warnings.push('Meno di 10 secondi tra ' + time(a) + ' e ' + time(b) + '.')
   }
   return {
-    text: lines.join('\n'),
+    text: matchTitle(m) + (lines.length ? '\n\n' + lines.join('\n') : ''),
     count: lines.length,
     warnings: [...new Set(warnings)],
   }
@@ -253,9 +272,13 @@ export function savePlayer(team: Team, player: Player) {
   if (
     !player.name.trim() ||
     (player.number !== null &&
-      (!Number.isInteger(player.number) || player.number < 0 || player.number > 999))
+      (!Number.isInteger(player.number) ||
+        player.number < 0 ||
+        player.number > 999))
   )
-    throw Error('Inserisci un nome. Il numero facoltativo deve essere tra 0 e 999.')
+    throw Error(
+      'Inserisci un nome. Il numero facoltativo deve essere tra 0 e 999.',
+    )
   if (
     player.number !== null &&
     team.players.some((p) => p.id !== player.id && p.number === player.number)
@@ -271,9 +294,16 @@ export function saveTeamPlayer(d: Data, teamId: string, player: Player) {
   if (!team) throw Error('Squadra non disponibile.')
   const match = d.matches.find((m) => m.id === d.active)
   if (match && match.clock.status !== 'stopped') {
-    const side = [match.home, match.away].find((t) => t.id === teamId)
+    const side = [match.home, match.away].find(
+      (t) => t.id === teamId && t.leagueId === team.leagueId,
+    )
     if (side) {
-      if (player.number !== null && side.players.some((p) => p.id !== player.id && p.number === player.number))
+      if (
+        player.number !== null &&
+        side.players.some(
+          (p) => p.id !== player.id && p.number === player.number,
+        )
+      )
         throw Error('Numero di maglia già assegnato nella partita in corso.')
       savePlayer(side, { ...player })
     }
@@ -296,4 +326,50 @@ export function sampleTeams(): [Team, Team] {
     })),
   })
   return [make(0), make(1)]
+}
+
+export function duplicateTeam(team: Team, leagueId?: string): Team {
+  return {
+    ...team,
+    id: uid(),
+    leagueId,
+    players: team.players.map((p) => ({ ...p, id: uid() })),
+  }
+}
+
+export type Side = 'home' | 'away'
+export const noteKey = (side: Side, id: string) => side + ':' + id
+
+export function saveLineup(
+  d: Data,
+  matchId: string,
+  side: Side,
+  player: Player,
+  note: string,
+) {
+  const match = d.matches.find((m) => m.id === matchId)
+  if (!match || d.active !== matchId)
+    throw Error('La partita attiva è cambiata.')
+  const team = match[side]
+  const current = team.players.find((p) => p.id === player.id)
+  const saved = d.teams.find((t) => t.id === team.id)
+  // Never push a historical roster back into the team when editing a note.
+  if (
+    !current ||
+    current.name !== player.name ||
+    current.number !== player.number ||
+    current.surname !== player.surname
+  ) {
+    if (
+      saved &&
+      match.clock.status !== 'stopped' &&
+      saved.leagueId === team.leagueId &&
+      (!current || saved.players.some((p) => p.id === player.id))
+    ) {
+      saveTeamPlayer(d, team.id, player)
+    } else savePlayer(team, player)
+  }
+  const key = noteKey(side, player.id)
+  if (note.trim()) (match.notes ??= {})[key] = note.trim()
+  else if (match.notes) delete match.notes[key]
 }

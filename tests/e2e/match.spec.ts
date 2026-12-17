@@ -32,7 +32,7 @@ test('giocatore sconosciuto, cambio squadra, esportazione e attribuzione success
   await page.reload()
   await btn(page, 'Esporta capitoli YouTube').click()
   await expect(page.getByLabel('Anteprima del testo')).toHaveValue(
-    '00:00 Portici - Lifeissoccer\n24:23 Gol Lifeissoccer - Giocatore sconosciuto',
+    'Portici - Lifeissoccer\n\n24:23 Gol Lifeissoccer - Giocatore sconosciuto',
   )
   await btn(page, 'Chiudi').click()
   await page.locator('.entry').first().click()
@@ -72,7 +72,7 @@ test('diretta, quattro tocchi, anticipo, correzione, recupero e TXT', async ({
   await btn(page, 'Salva modifiche').click()
   await btn(page, 'Esporta capitoli YouTube').click()
   await expect(page.getByLabel('Anteprima del testo')).toHaveValue(
-    '00:00 Portici - Lifeissoccer\n24:10 Gol Portici - Rossi',
+    'Portici - Lifeissoccer\n\n24:10 Gol Portici - Rossi',
   )
   const dl = page.waitForEvent('download')
   await btn(page, 'Scarica TXT').click()
@@ -247,7 +247,8 @@ test('aggiunge in diretta un ospite e registra anche un nome fuori rosa', async 
   await btn(page, 'Esporta capitoli YouTube').click()
   const preview = await page.getByLabel('Anteprima del testo').inputValue()
   expect(preview.split('\n')).toEqual([
-    '00:00 Portici - Lifeissoccer',
+    'Portici - Lifeissoccer',
+    '',
     expect.stringMatching(/Gol Lifeissoccer - Bianchi$/),
     '15:30 Tiro Lifeissoccer - Andrea Neri',
   ])

@@ -1,3 +1,5 @@
+import { Lineup } from './Lineup'
+import { LeagueSelect } from './LeagueSelect'
 import { useState } from 'react'
 import {
   Search,
@@ -32,12 +34,14 @@ export function Archive({
   notify: (s: string) => void
   go: () => void
 }) {
+  const [filter, filterBy] = useState('*')
   const [query, Q] = useState(''),
     [id, S] = useState(''),
     selected = data.matches.find((m) => m.id === id)
   const now = useNow(data.matches.some((m) => m.clock.status === 'running'))
   const matches = [...data.matches]
     .reverse()
+    .filter((m) => filter === '*' || (m.league?.id ?? '') === filter)
     .filter((m) =>
       (m.home.name + ' ' + m.away.name)
         .toLocaleLowerCase('it')
@@ -78,6 +82,12 @@ export function Archive({
         <div className="sectionhead">
           <h2>Le tue partite</h2>
         </div>
+        <LeagueSelect
+          all
+          leagues={data.leagues}
+          value={filter}
+          choose={filterBy}
+        />
         <label className="search">
           <Search size={18} />
           <input
@@ -94,6 +104,7 @@ export function Archive({
               <div>
                 <strong>
                   {m.home.name} – {m.away.name}
+                  {m.league && ' · ' + m.league.name}
                 </strong>
                 <small>
                   <CalendarDays size={13} />
@@ -127,18 +138,8 @@ export function Archive({
             {statusText[selected.clock.status]} ·{' '}
             {time(elapsed(selected.clock, now) / 1000)}
           </p>
-          <details>
-            <summary>Rose della partita</summary>
-            {[selected.home, selected.away].map((t) => (
-              <div key={t.id}>
-                <strong>{t.name}</strong>
-                <p>
-                  {t.players.map((p) => p.number === null ? p.name : p.number + ' ' + p.name).join(' · ') ||
-                    'Rosa vuota'}
-                </p>
-              </div>
-            ))}
-          </details>
+          <h3>Distinta della partita</h3>
+          <Lineup match={selected} />
           <EventList m={selected} save={save} notify={notify} all />
           <button className="primary" onClick={() => void reopen()}>
             <Radio size={17} />

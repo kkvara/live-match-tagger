@@ -31,6 +31,18 @@ Dopo la pubblicazione, in **Settings → Pages → Visit site** trovi l’indiri
 
 Per provare su PC la versione web installabile, usa **Avvia-Windows.cmd** con Node.js 22.12 o superiore disponibile. Puoi anche eseguire `npm start` dalla cartella estratta, senza scaricare dipendenze. Apri `http://127.0.0.1:4173/` e lascia aperta la finestra del server. La cartella `dist/` contiene le risorse già compilate. Per l’installazione sul telefono usa l’indirizzo HTTPS pubblicato seguendo il paragrafo su GitHub Pages.
 
+## Campionati e distinta
+
+In **Squadre → Nuovo campionato** crea un torneo. Selezionalo nel filtro per rinominarlo o creare una squadra al suo interno. Con la matita puoi spostare una squadra. **Duplica in un altro campionato** crea una rosa indipendente, anche con lo stesso nome. Le squadre degli archivi precedenti partono da **Senza campionato**.
+
+In **Nuova partita** scegli il campionato e le due squadre. L’archivio si filtra per campionato e conserva il nome del torneo al momento della creazione.
+
+In **Live → Distinta** tocca un giocatore per selezionare anche la squadra. L’app ricorda la visualizzazione. L’icona accanto al timer apre le due rose anche senza azione. Usa la matita per correggere nome, cognome o numero e aggiungere un segno distintivo. Per i vecchi nominativi in un campo unico si presume l’ordine cognome e nome. Correggi le eccezioni dalla matita.
+
+Durante la gara, le modifiche a nomi e maglie e le aggiunte passano alla rosa salvata se la squadra appartiene ancora allo stesso torneo. A partita fermata con Stop, le modifiche dalla distinta riguardano solo quella gara. Le note restano sempre nella singola partita, anche nel backup JSON e alla riapertura da Archivio.
+
+L’anteprima, il testo copiato e il TXT iniziano con `Casa - Ospiti | Campionato`, una riga vuota e gli eventi con minutaggio. Senza campionato appare solo `Casa - Ospiti`. Le note identificative rimangono escluse. Se vuoi un capitolo a zero, registra un evento generale a 00:00.
+
 ## Durante una partita
 
 - **Squadre** permette di creare, rinominare e colorare una squadra. Dopo l’aggiunta di un giocatore il cursore torna al numero per inserire subito il successivo. Il numero è facoltativo. Lascia il campo vuoto anche per più giocatori. In Live compariranno in fondo con un trattino. Lo zero è un numero valido e i numeri assegnati devono essere unici nella rosa. Nei backup JSON usa `"number": null` per chi non ha la maglia. I vecchi numeri provvisori restano invariati finché non li cancelli.

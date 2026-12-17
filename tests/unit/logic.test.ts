@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
   sampleTeams,
+  duplicateTeam,
+  saveLineup,
   createMatch,
   start,
   setClock,
@@ -117,7 +119,7 @@ describe('Eventi, rose e backup', () => {
     )
     m.events.unshift(e)
     expect(chapters(m).text).toBe(
-      '00:00 Portici - Lifeissoccer\n24:23 Gol Portici - Rossi',
+      'Portici - Lifeissoccer\n\n24:23 Gol Portici - Rossi',
     )
     expect(m.events[0].seconds).toBe(1463)
     expect(chapters(m).warnings).toContain('Servono almeno tre capitoli.')
@@ -193,7 +195,7 @@ it('legge il vecchio capitolo iniziale e conserva il nome libero nel backup v1',
   const restored = validateBackup(JSON.parse(JSON.stringify(d))).matches[0]
   expect(matchEvents(restored)).toHaveLength(1)
   expect(chapters(restored).text).toBe(
-    '00:00 Portici - Lifeissoccer\n00:40 Gol Portici - Andrea Neri',
+    'Portici - Lifeissoccer\n\n00:40 Gol Portici - Andrea Neri',
   )
   expect(restored.events).toEqual(m.events)
 })
@@ -206,15 +208,50 @@ it('ammette più maglie assenti, mantiene lo zero e valida anche la copia live',
   d.matches = [m]
   d.active = m.id
   start(m, 100000)
-  for (const id of ['a', 'b']) saveTeamPlayer(d, home.id, { id, name: id, number: null })
-  expect(m.home.players.slice(-2).map(p => p.number)).toEqual([null, null])
+  for (const id of ['a', 'b'])
+    saveTeamPlayer(d, home.id, { id, name: id, number: null })
+  expect(m.home.players.slice(-2).map((p) => p.number)).toEqual([null, null])
   expect(validateBackup(JSON.parse(JSON.stringify(d)))).toEqual(d)
   saveTeamPlayer(d, home.id, { id: 'a', name: 'a', number: 0 })
   expect(m.home.players[0].number).toBe(0)
-  expect(() => saveTeamPlayer(d, home.id, { id: 'b', name: 'b', number: 0 })).toThrow()
+  expect(() =>
+    saveTeamPlayer(d, home.id, { id: 'b', name: 'b', number: 0 }),
+  ).toThrow()
   for (const number of [undefined, '1', -1, 1000, 1.5, 0]) {
     const bad = structuredClone(d)
     Object.assign(bad.matches[0].home.players.at(-1)!, { number })
     expect(() => validateBackup(bad)).toThrow()
   }
+})
+
+it('separa campionati e note, conserva lo storico nel backup e nel titolo', () => {
+  const d = emptyData()
+  const league = { id: 'old', name: 'OldStyle League' }
+  d.leagues = [league, { id: 'minor', name: 'Minor' }]
+  const [a, b] = sampleTeams()
+  a.leagueId = b.leagueId = league.id
+  const copy = duplicateTeam(a, 'minor')
+  expect(copy.id).not.toBe(a.id)
+  expect(copy.players[0].id).not.toBe(a.players[0].id)
+  expect(() => createMatch(a, copy, 0, league)).toThrow()
+  d.teams = [a, b, copy]
+  const m = createMatch(a, b, 0, league)
+  d.active = m.id
+  d.matches.push(m)
+  start(m, 0)
+  const p = { ...a.players[0], number: null }
+  saveLineup(d, m.id, 'home', p, '🔴 Scarpe rosse')
+  expect(copy.players[0].number).toBe(1)
+  saveTeamPlayer(d, a.id, { ...p, number: 29 })
+  expect(m.home.players.at(-1)?.number).toBe(29)
+  m.events.push(sporting(m, a.id, 'Gol', p.id, '', 0, 32000))
+  league.name = 'Altro'
+  const restored = validateBackup(JSON.parse(JSON.stringify(d)))
+  expect(restored.matches[0].notes?.['home:' + p.id]).toBe('🔴 Scarpe rosse')
+  expect(chapters(restored.matches[0]).text).toBe(
+    'Portici - Lifeissoccer | OldStyle League\n\n00:32 Gol Portici - Esposito',
+  )
+  expect(createMatch(a, b, 50000, league).notes).toBeUndefined()
+  restored.matches[0].notes = { unknown: 'test' }
+  expect(() => validateBackup(restored)).toThrow()
 })

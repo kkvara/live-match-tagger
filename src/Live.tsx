@@ -1,3 +1,5 @@
+import { Lineup } from './Lineup'
+import { ClipboardList } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
   Timer,
@@ -17,6 +19,7 @@ import {
 import {
   actions,
   byShirt,
+  noteKey,
   eventPlayerName,
   unknownPlayerName,
   adjusted,
@@ -64,6 +67,7 @@ export function Live({
   setup: () => void
   notify: (s: string) => void
 }) {
+  const [openLineup, showLineup] = useState(false)
   const [side, select] = useState<'home' | 'away'>('home'),
     [action, A] = useState<Action | null>(null),
     [playerId, P] = useState<string | null>(''),
@@ -181,6 +185,7 @@ export function Live({
       <div className="pagehead">
         <div>
           <h1>Postazione live</h1>
+          {m?.league && <p>{m.league.name}</p>}
           {!m && <p>Registra gli eventi della diretta</p>}
         </div>
         <button className="softbtn" onClick={setup}>
@@ -195,8 +200,19 @@ export function Live({
           <span />
         </div>
         <div className="clockleft">
-          <div className="clocklabel">
-            <Radio size={16} /> Minutaggio della diretta
+          <div className="timer-tools">
+            {m && (
+              <button
+                className="sheet-clock"
+                aria-label="Apri distinta"
+                onClick={() => showLineup(true)}
+              >
+                <ClipboardList size={19} />
+              </button>
+            )}
+            <div className="clocklabel">
+              <Radio size={16} /> Minutaggio della diretta
+            </div>
           </div>
           <div className="clockdigits">{time(seconds)}</div>
         </div>
@@ -237,6 +253,14 @@ export function Live({
           </div>
         </div>
       </section>
+      {m && openLineup && (
+        <Modal
+          title={'Distinta · ' + time(seconds)}
+          close={() => showLineup(false)}
+        >
+          <Lineup match={m} save={save} />
+        </Modal>
+      )}
       <div className="workgrid">
         <section className="panel composer">
           <div className="sectionhead">
@@ -296,31 +320,67 @@ export function Live({
             )}
           </div>
           <div className="block">
-            <div className="rowhead">
-              <h3>Giocatori{team ? ' · ' + team.name : ''}</h3>
-              <small>{team?.players.length ?? 0} in rosa</small>
-            </div>
+            {m && (
+              <div
+                className="view-tabs"
+                role="group"
+                aria-label="Visualizzazione giocatori"
+              >
+                {[false, true].map((mode) => (
+                  <button
+                    key={String(mode)}
+                    aria-label={mode ? 'Distinta' : 'Giocatori per squadra'}
+                    aria-pressed={!!settings.lineup === mode}
+                    onClick={() =>
+                      void save((d) => {
+                        d.settings.lineup = mode
+                      })
+                    }
+                  >
+                    {mode ? 'Distinta' : 'Squadre'}
+                  </button>
+                ))}
+              </div>
+            )}
+            {m && settings.lineup ? (
+              <Lineup
+                match={m}
+                save={save}
+                selected={playerId ? noteKey(side, playerId) : undefined}
+                onPick={(s, id) => {
+                  select(s)
+                  P(id)
+                  setManualName('')
+                }}
+              />
+            ) : (
+              <div className="rowhead">
+                <h3>Giocatori{team ? ' · ' + team.name : ''}</h3>
+                <small>{team?.players.length ?? 0} in rosa</small>
+              </div>
+            )}
             {team ? (
               <>
-                {team.players.length > 0 && (
+                {settings.lineup && (
+                  <small>Squadra selezionata · {team.name}</small>
+                )}
+                {!settings.lineup && team.players.length > 0 && (
                   <div className="players">
-                    {[...team.players]
-                      .sort(byShirt)
-                      .map((p) => (
-                        <button
-                          key={p.id}
-                          aria-pressed={playerId === p.id}
-                          onClick={() => {
-                            P(p.id)
-                            setManualName('')
-                          }}
-                          className={p.id === playerId ? 'chosen' : ''}
-                        >
-                          <span className="shirt">{p.number ?? '—'}</span>
-                          <span>{p.name}</span>
-                          {p.id === playerId && <Check size={15} />}
-                        </button>
-                      ))}
+                    {[...team.players].sort(byShirt).map((p) => (
+                      <button
+                        key={p.id}
+                        aria-pressed={playerId === p.id}
+                        onClick={() => {
+                          P(p.id)
+                          setManualName('')
+                        }}
+                        className={p.id === playerId ? 'chosen' : ''}
+                      >
+                        <span className="shirt">{p.number ?? '—'}</span>
+                        <span>{p.name}</span>
+                        {p.id === playerId && <Check size={15} />}
+                      </button>
+                    ))}
                   </div>
                 )}
                 <button
@@ -362,7 +422,12 @@ export function Live({
               </div>
             )}
           </div>
-          <div className="confirmarea">
+          <div
+            className={
+              'confirmarea' +
+              (settings.lineup && ready ? ' lineup-confirm' : '')
+            }
+          >
             <div className="rowhead">
               <span className="overline">Anteprima evento</span>
               <small className="offset">

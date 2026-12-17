@@ -197,7 +197,7 @@ export function Settings({
                 )
               )
                 return
-              if (await save((d) => Object.assign(d, imported))) {
+              if (await save((d) => Object.assign(d, { leagues: [] }, imported))) {
                 O(String(imported.settings.offset))
                 E('')
                 notify('Backup importato')

@@ -1,7 +1,10 @@
+import { LeagueSelect } from './LeagueSelect'
 import { useRef, useState, type FormEvent } from 'react'
 import { Plus, Pencil, Trash2, Shirt, ChevronRight, Check } from 'lucide-react'
 import { Badge, Empty, Modal } from './ui'
 import {
+  duplicateTeam,
+  type League,
   saveTeamPlayer,
   uid,
   type Team,
@@ -28,13 +31,37 @@ export function Teams({
 }) {
   const [id, select] = useState<string | null>(null),
     [form, setForm] = useState<Team | null>(null)
-  const team = data.teams.find((t) => t.id === id) ?? data.teams[0]
+  const [filter, filterBy] = useState('*')
+  const [league, setLeague] = useState<League | null>(null)
+  const [copyFrom, setCopyFrom] = useState<string | null>(null)
+  const visible = data.teams.filter(
+    (t) => filter === '*' || (t.leagueId ?? '') === filter,
+  )
+  const team = visible.find((t) => t.id === id) ?? visible[0]
+  const selectedLeague = data.leagues?.find((l) => l.id === filter)
+  const duplicateName =
+    !!league &&
+    data.leagues?.some(
+      (l) =>
+        l.id !== league.id &&
+        l.name.toLowerCase() === league.name.trim().toLowerCase(),
+    )
+  const sameTeam =
+    !!form &&
+    data.teams.some(
+      (t) =>
+        t.id !== form.id &&
+        t.leagueId === form.leagueId &&
+        t.name.toLowerCase() === form.name.trim().toLowerCase(),
+    )
   function edit(t?: Team) {
+    setCopyFrom(null)
     setForm(
       t
         ? { ...t }
         : {
             id: uid(),
+            leagueId: selectedLeague?.id,
             name: '',
             color: colors[data.teams.length % colors.length],
             players: [],
@@ -53,24 +80,97 @@ export function Teams({
           Nuova squadra
         </button>
       </div>
+      <div className="league-bar">
+        <LeagueSelect
+          all
+          leagues={data.leagues}
+          value={filter}
+          choose={filterBy}
+        />
+        {selectedLeague && (
+          <button
+            className="softbtn"
+            onClick={() => setLeague({ ...selectedLeague })}
+          >
+            Rinomina
+          </button>
+        )}
+        <button
+          className="softbtn"
+          onClick={() => setLeague({ id: '', name: '' })}
+        >
+          <Plus size={16} />
+          Nuovo campionato
+        </button>
+      </div>
+      {league && (
+        <Modal
+          title={league.id ? 'Rinomina campionato' : 'Nuovo campionato'}
+          close={() => setLeague(null)}
+        >
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault()
+              if (!league.name.trim() || duplicateName) return
+              const next = { id: league.id || uid(), name: league.name.trim() }
+              if (
+                await save((d) => {
+                  const existing = d.leagues?.find((l) => l.id === next.id)
+                  if (existing) existing.name = next.name
+                  else (d.leagues ??= []).push(next)
+                })
+              ) {
+                filterBy(next.id)
+                setLeague(null)
+              }
+            }}
+          >
+            <label>
+              Nome campionato
+              <input
+                autoFocus
+                required
+                maxLength={80}
+                value={league.name}
+                onChange={(e) => setLeague({ ...league, name: e.target.value })}
+              />
+            </label>
+            {duplicateName && <p role="alert">Campionato già esistente.</p>}
+            <button
+              className="primary"
+              disabled={duplicateName || !league.name.trim()}
+            >
+              Salva campionato
+            </button>
+          </form>
+        </Modal>
+      )}
       <div className="columns">
         <section className="panel">
           <div className="sectionhead">
             <h2>Le tue squadre</h2>
           </div>
-          {!data.teams.length ? (
+          {!visible.length ? (
             <Empty title="Crea la prima squadra">
               Aggiungi il nome, scegli il colore e inserisci la rosa.
             </Empty>
           ) : (
-            data.teams.map((t) => (
+            visible.map((t) => (
               <button
                 key={t.id}
                 className={'teamrow ' + (team?.id === t.id ? 'chosen' : '')}
                 onClick={() => select(t.id)}
               >
                 <Badge team={t} />
-                <strong>{t.name}</strong>
+                <strong>
+                  {t.name}
+                  {filter === '*' && (
+                    <small className="league-tag">
+                      {data.leagues?.find((l) => l.id === t.leagueId)?.name ??
+                        'Senza campionato'}
+                    </small>
+                  )}
+                </strong>
                 <small>{t.players.length} giocatori</small>
                 <ChevronRight size={16} />
               </button>
@@ -109,6 +209,20 @@ export function Teams({
                 </button>
               </div>
             </div>
+            <button
+              className="linkbtn"
+              onClick={() => {
+                setCopyFrom(team.leagueId ?? '')
+                setForm(
+                  duplicateTeam(
+                    team,
+                    data.leagues?.find((l) => l.id !== team.leagueId)?.id,
+                  ),
+                )
+              }}
+            >
+              Duplica in un altro campionato
+            </button>
             <Roster key={team.id} team={team} save={save} notify={notify} />
           </section>
         )}
@@ -116,24 +230,34 @@ export function Teams({
       {form && (
         <Modal
           title={
-            data.teams.some((t) => t.id === form.id)
-              ? 'Modifica squadra'
-              : 'Nuova squadra'
+            copyFrom !== null
+              ? 'Duplica squadra'
+              : data.teams.some((t) => t.id === form.id)
+                ? 'Modifica squadra'
+                : 'Nuova squadra'
           }
           close={() => setForm(null)}
         >
           <form
             onSubmit={async (e) => {
               e.preventDefault()
-              if (!form.name.trim()) return
+              if (
+                !form.name.trim() ||
+                sameTeam ||
+                copyFrom === (form.leagueId ?? '')
+              )
+                return
               const ok = await save((d) => {
                 const t = d.teams.find((t) => t.id === form.id)
                 if (t) {
                   t.name = form.name.trim()
                   t.color = form.color
+                  t.leagueId = form.leagueId
                 } else d.teams.push({ ...form, name: form.name.trim() })
               })
               if (ok) {
+                if (filter !== '*' || copyFrom !== null)
+                  filterBy(form.leagueId ?? '')
                 select(form.id)
                 setForm(null)
                 notify('Squadra salvata')
@@ -150,6 +274,20 @@ export function Teams({
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
               />
             </label>
+            <LeagueSelect
+              leagues={data.leagues}
+              value={form.leagueId ?? ''}
+              choose={(v) => setForm({ ...form, leagueId: v || undefined })}
+            />
+            {sameTeam && (
+              <p role="alert">Squadra già presente in questo campionato.</p>
+            )}
+            {copyFrom === (form.leagueId ?? '') && (
+              <p>
+                Scegli un altro campionato. Puoi crearlo dalla schermata
+                Squadre.
+              </p>
+            )}
             <label>
               Colore identificativo
               <input
@@ -171,7 +309,12 @@ export function Teams({
                 </button>
               ))}
             </div>
-            <button className="primary">Salva squadra</button>
+            <button
+              className="primary"
+              disabled={sameTeam || copyFrom === (form.leagueId ?? '')}
+            >
+              Salva squadra
+            </button>
           </form>
         </Modal>
       )}
@@ -205,8 +348,14 @@ function Roster({
       id: editing || uid(),
       number: num === '' ? null : Number(num),
       name: name.trim(),
+      surname: team.players.find(
+        (x) => x.id === editing && x.name === name.trim(),
+      )?.surname,
     }
-    if (p.number !== null && team.players.some((x) => x.id !== p.id && x.number === p.number)) {
+    if (
+      p.number !== null &&
+      team.players.some((x) => x.id !== p.id && x.number === p.number)
+    ) {
       setError('Numero di maglia già assegnato a questa squadra.')
       return
     }
@@ -220,7 +369,9 @@ function Roster({
       <p className="subline">
         <Shirt size={16} /> Rosa · {team.players.length} giocatori
       </p>
-      <small id="shirt-help">Puoi lasciare il numero vuoto e aggiungerlo durante la partita.</small>
+      <small id="shirt-help">
+        Puoi lasciare il numero vuoto e aggiungerlo durante la partita.
+      </small>
       <form className="playerform" onSubmit={submit}>
         <label>
           Numero
@@ -239,7 +390,8 @@ function Roster({
           Giocatore
           <input
             required
-            maxLength={100}
+            placeholder="Cognome Nome"
+            maxLength={141}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />

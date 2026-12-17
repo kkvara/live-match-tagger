@@ -11,7 +11,11 @@ const list = (v: unknown, test: (value: unknown) => boolean): v is Obj[] =>
   v.every(test) &&
   new Set(v.map((x) => x.id)).size === v.length
 const player = (p: unknown) =>
-  obj(p) && str(p.id) && str(p.name) && (p.number === null || (nat(p.number) && p.number <= 999))
+  obj(p) &&
+  (p.surname === undefined || str(p.surname)) &&
+  str(p.id) &&
+  str(p.name) &&
+  (p.number === null || (nat(p.number) && p.number <= 999))
 function uniqueShirts(players: Obj[]) {
   const numbers = players.map((p) => p.number).filter((n) => n !== null)
   return new Set(numbers).size === numbers.length
@@ -20,12 +24,16 @@ function team(t: unknown): t is Obj {
   return (
     obj(t) &&
     str(t.id) &&
+    (t.leagueId === undefined || str(t.leagueId)) &&
     str(t.name) &&
     typeof t.color === 'string' &&
     /^#[0-9a-f]{6}$/i.test(t.color) &&
     list(t.players, player) &&
     uniqueShirts(t.players)
   )
+}
+function league(l: unknown): l is Obj {
+  return obj(l) && str(l.id) && str(l.name)
 }
 function match(m: unknown) {
   if (
@@ -39,6 +47,21 @@ function match(m: unknown) {
     !obj(m.clock)
   )
     return false
+  if (m.league !== undefined && !league(m.league)) return false
+  if (m.home.leagueId !== m.league?.id || m.away.leagueId !== m.league?.id)
+    return false
+  if (m.notes !== undefined) {
+    const keys = new Set(
+      ['home', 'away'].flatMap((side) =>
+        ((m[side] as Obj).players as Obj[]).map((p) => side + ':' + p.id),
+      ),
+    )
+    if (
+      !obj(m.notes) ||
+      Object.entries(m.notes).some(([k, v]) => !keys.has(k) || !str(v))
+    )
+      return false
+  }
   const c = m.clock,
     teams = [m.home, m.away]
   if (
@@ -75,7 +98,13 @@ export function validateBackup(v: unknown): Data {
   if (
     !obj(v) ||
     v.version !== 1 ||
+    (v.leagues !== undefined && !list(v.leagues, league)) ||
     !list(v.teams, team) ||
+    !v.teams.every(
+      (t) =>
+        t.leagueId === undefined ||
+        (v.leagues as Obj[] | undefined)?.some((l) => l.id === t.leagueId),
+    ) ||
     !list(v.matches, match) ||
     !(v.active === null || v.matches.some((m) => m.id === v.active))
   )
@@ -85,6 +114,7 @@ export function validateBackup(v: unknown): Data {
   const s = v.settings
   if (
     !obj(s) ||
+    (s.lineup !== undefined && typeof s.lineup !== 'boolean') ||
     !nat(s.offset) ||
     s.offset > 3600 ||
     !['auto', 'light', 'dark'].includes(String(s.theme)) ||
