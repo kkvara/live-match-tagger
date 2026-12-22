@@ -1387,3 +1387,32 @@ dialog:has(> .modalbody > .lineup){width:min(820px,calc(100% - 16px))}
   .lineup-confirm {position:static}
   dialog:has(.lineup) {max-height:96dvh}
 }
+
+.attendance, .presence-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 0 10px;
+  border-radius: 10px;
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+.attendance summary, .presence-panel summary {
+  cursor: pointer;
+  padding: 12px 0;
+  color: var(--green);
+  font-weight: 650;
+  font-size: 15px;
+}
+.attendance-list {max-height: 36dvh; overflow-y: auto}
+.attendance-list button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  border-top: 1px solid var(--line);
+}
+.attendance-list small {margin-left: auto; white-space: nowrap; color: var(--green)}
+.attendance-list [aria-pressed=false], .players button:disabled,
+.line-card[data-absent=true] .person {opacity: .55; filter: grayscale(1)}

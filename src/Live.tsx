@@ -1,3 +1,4 @@
+import { Attendance } from './Attendance'
 import { Lineup } from './Lineup'
 import { ClipboardList } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
@@ -18,7 +19,7 @@ import {
 } from 'lucide-react'
 import {
   actions,
-  byShirt,
+  matchPlayers,
   noteKey,
   eventPlayerName,
   unknownPlayerName,
@@ -82,13 +83,18 @@ export function Live({
     now = useNow(status === 'running'),
     seconds = m ? Math.floor(elapsed(m.clock, now) / 1000) : 0,
     team = m?.[side],
-    playerName = team && eventPlayerName(team, playerId, manualName),
+    absent = m?.absent?.[side] ?? [],
+    unavailable = !!playerId && absent.includes(playerId),
+    playerName = team && !unavailable && eventPlayerName(team, playerId, manualName),
     ready = !!(
       team &&
       action &&
       playerName &&
       (action !== 'Altro' || custom.trim())
     )
+  useEffect(() => {
+    if (unavailable) P('')
+  }, [unavailable])
   const preview = ready
     ? (action === 'Altro' ? custom : action) +
       ' ' +
@@ -122,6 +128,8 @@ export function Live({
     const t = Date.now()
     const ok = await save((d) => {
       const match = updateMatch(d, m.id)
+      if (playerId && match.absent?.[side]?.includes(playerId))
+        throw Error('Il giocatore è assente.')
       match.events.push(
         sporting(
           match,
@@ -342,6 +350,21 @@ export function Live({
                 ))}
               </div>
             )}
+            {m && (
+              <details className="presence-panel">
+                <summary>Gestisci presenze</summary>
+                <p className="hint">Le modifiche si salvano subito, solo per questa partita.</p>
+                {(['home', 'away'] as const).map(s => (
+                  <Attendance key={s} team={m[s]} absent={m.absent?.[s]}
+                    change={update => void save(d => {
+                      const match = updateMatch(d, m.id)
+                      const roster = match[s].players
+                      const next = update(match.absent?.[s] ?? [])
+                      ;(match.absent ??= {})[s] = next.filter(id => roster.some(p => p.id === id))
+                    })} />
+                ))}
+              </details>
+            )}
             {m && settings.lineup ? (
               <Lineup
                 match={m}
@@ -356,7 +379,7 @@ export function Live({
             ) : (
               <div className="rowhead">
                 <h3>Giocatori{team ? ' · ' + team.name : ''}</h3>
-                <small>{team?.players.length ?? 0} in rosa</small>
+                <small>{(team?.players.length ?? 0) - absent.length}/{team?.players.length ?? 0} presenti</small>
               </div>
             )}
             {team ? (
@@ -366,9 +389,10 @@ export function Live({
                 )}
                 {!settings.lineup && team.players.length > 0 && (
                   <div className="players">
-                    {[...team.players].sort(byShirt).map((p) => (
+                    {matchPlayers(team, absent).map((p) => (
                       <button
                         key={p.id}
+                        disabled={absent.includes(p.id)}
                         aria-pressed={playerId === p.id}
                         onClick={() => {
                           P(p.id)
@@ -378,6 +402,7 @@ export function Live({
                       >
                         <span className="shirt">{p.number ?? '—'}</span>
                         <span>{p.name}</span>
+                        {absent.includes(p.id) && <small>Assente</small>}
                         {p.id === playerId && <Check size={15} />}
                       </button>
                     ))}

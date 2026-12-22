@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react'
 import { Pencil, Plus } from 'lucide-react'
 import {
-  byShirt,
+  matchPlayers,
   noteKey,
   saveLineup,
   uid,
@@ -60,13 +60,15 @@ export function Lineup({
       <div className="lineup">
         {(['home', 'away'] as const).map((side) => {
           const t = match[side]
+          const absent = match.absent?.[side] ?? []
           return (
             <section key={side} aria-label={'Distinta ' + t.name}>
               <header style={{ borderColor: t.color }}>
                 {t.name}
-                <small>{t.players.length}</small>
+                <small>{t.players.length - absent.length}/{t.players.length}</small>
               </header>
-              {[...t.players].sort(byShirt).map((p) => {
+              {matchPlayers(t, absent).map((p) => {
+                const missing = absent.includes(p.id)
                 const { surname, given } = parts(p)
                 const key = noteKey(side, p.id)
                 const note = match.notes?.[key]
@@ -77,12 +79,14 @@ export function Lineup({
                       {given && <small>{given}</small>}
                       <strong>{surname}</strong>
                     </span>
+                    {missing && <small className="identifier">Assente</small>}
                     {note && <span className="identifier">{note}</span>}
                   </>
                 )
                 return (
                   <div
                     key={p.id}
+                    data-absent={missing}
                     className={
                       'line-card' + (key === selected ? ' picked' : '')
                     }
@@ -90,6 +94,7 @@ export function Lineup({
                     {onPick ? (
                       <button
                         className="person"
+                        disabled={missing}
                         aria-label={
                           t.name + ' · ' + (p.number ?? '—') + ' ' + p.name
                         }

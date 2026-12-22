@@ -48,6 +48,7 @@ export type General = EventBase & { kind: 'general'; title: string }
 export type Tag = Sport | General
 export type Match = {
   league?: League
+  absent?: Partial<Record<Side, string[]>>
   notes?: Record<string, string>
   id: string
   created: number
@@ -265,6 +266,13 @@ export function chapters(m: Match) {
     warnings: [...new Set(warnings)],
   }
 }
+export function matchPlayers(team: Team, absent: string[] = []) {
+  const missing = new Set(absent)
+  return [...team.players].sort((a, b) =>
+    Number(missing.has(a.id)) - Number(missing.has(b.id)) || byShirt(a, b),
+  )
+}
+
 export function byShirt(a: Player, b: Player) {
   return (a.number ?? 1000) - (b.number ?? 1000)
 }

@@ -50,6 +50,15 @@ function match(m: unknown) {
   if (m.league !== undefined && !league(m.league)) return false
   if (m.home.leagueId !== m.league?.id || m.away.leagueId !== m.league?.id)
     return false
+  if (m.absent !== undefined) {
+    if (!obj(m.absent)) return false
+    for (const [side, ids] of Object.entries(m.absent)) {
+      if (side !== 'home' && side !== 'away') return false
+      const roster = new Set(((m[side] as Obj).players as Obj[]).map(p => p.id))
+      if (!Array.isArray(ids) || new Set(ids).size !== ids.length ||
+          ids.some(id => !roster.has(id))) return false
+    }
+  }
   if (m.notes !== undefined) {
     const keys = new Set(
       ['home', 'away'].flatMap((side) =>

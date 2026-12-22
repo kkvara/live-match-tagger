@@ -1,3 +1,4 @@
+import { Attendance } from './Attendance'
 import { LeagueSelect } from './LeagueSelect'
 import { useState } from 'react'
 import { ListPlus, Users, Play } from 'lucide-react'
@@ -34,6 +35,7 @@ export function Setup({
   const [home, H] = useState(eligible[0]?.id ?? ''),
     [away, A] = useState(eligible[1]?.id ?? ''),
     [busy, B] = useState(false)
+  const [absences, setAbsences] = useState(new Map<string, string[]>())
   async function create(demo = false) {
     if (busy) return
     const active = data.matches.find((m) => m.id === data.active)
@@ -65,6 +67,13 @@ export function Setup({
         Date.now(),
         d.leagues?.find((l) => l.id === leagueId),
       )
+      if (!demo) {
+        for (const side of ['home', 'away'] as const) {
+          const team = match[side]
+          const ids = absences.get(team.id)?.filter(id => team.players.some(p => p.id === id))
+          if (ids?.length) (match.absent ??= {})[side] = ids
+        }
+      }
       d.matches.push(match)
       d.active = match.id
     })
@@ -125,6 +134,14 @@ export function Setup({
               ))}
           </select>
         </label>
+        <p className="hint">Presenze solo per questa partita. Apri una squadra per scegliere chi gioca.</p>
+        {[home, away].map(id => {
+          const team = eligible.find(t => t.id === id)
+          return team && (
+            <Attendance key={id} team={team} absent={absences.get(id)}
+              change={update => setAbsences(prev => new Map(prev).set(id, update(prev.get(id) ?? [])))} />
+          )
+        })}
         <button type="button" className="linkbtn" onClick={manage}>
           <Users size={16} />
           Gestisci squadre e rose
