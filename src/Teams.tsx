@@ -1,6 +1,6 @@
 import { LeagueSelect } from './LeagueSelect'
 import { useRef, useState, type FormEvent } from 'react'
-import { Plus, Pencil, Trash2, Shirt, ChevronRight, Check } from 'lucide-react'
+import { Plus, Pencil, Trash2, Shirt, ChevronRight, Check, Search } from 'lucide-react'
 import { Badge, Empty, Modal } from './ui'
 import {
   duplicateTeam,
@@ -20,6 +20,10 @@ const colors = [
   '#ce8b19',
   '#405463',
 ]
+function searchKey(value: string) {
+  return value.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+}
+
 export function Teams({
   data,
   save,
@@ -32,10 +36,14 @@ export function Teams({
   const [id, select] = useState<string | null>(null),
     [form, setForm] = useState<Team | null>(null)
   const [filter, filterBy] = useState('*')
+  const [query, setQuery] = useState('')
+  const term = searchKey(query)
   const [league, setLeague] = useState<League | null>(null)
   const [copyFrom, setCopyFrom] = useState<string | null>(null)
   const visible = data.teams.filter(
-    (t) => filter === '*' || (t.leagueId ?? '') === filter,
+    (t) =>
+      (filter === '*' || (t.leagueId ?? '') === filter) &&
+      (!term || searchKey(t.name).includes(term)),
   )
   const team = visible.find((t) => t.id === id) ?? visible[0]
   const selectedLeague = data.leagues?.find((l) => l.id === filter)
@@ -149,10 +157,33 @@ export function Teams({
         <section className="panel">
           <div className="sectionhead">
             <h2>Le tue squadre</h2>
+            <small role="status">{visible.length} di {data.teams.length}</small>
           </div>
-          {!visible.length ? (
+          <label className="search">
+            <Search size={18} aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Cerca squadra"
+              placeholder="Cerca squadra"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+          {!data.teams.length ? (
             <Empty title="Crea la prima squadra">
               Aggiungi il nome, scegli il colore e inserisci la rosa.
+            </Empty>
+          ) : !visible.length ? (
+            <Empty title="Nessuna squadra trovata">
+              <button
+                className="softbtn"
+                onClick={() => {
+                  setQuery('')
+                  filterBy('*')
+                }}
+              >
+                Azzera filtri
+              </button>
             </Empty>
           ) : (
             visible.map((t) => (
@@ -258,6 +289,7 @@ export function Teams({
               if (ok) {
                 if (filter !== '*' || copyFrom !== null)
                   filterBy(form.leagueId ?? '')
+                if (!searchKey(form.name).includes(term)) setQuery('')
                 select(form.id)
                 setForm(null)
                 notify('Squadra salvata')
