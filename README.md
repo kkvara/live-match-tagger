@@ -39,7 +39,7 @@ In **Nuova partita** scegli il campionato e le due squadre. L’archivio si filt
 
 In **Live → Distinta** tocca un giocatore per selezionare anche la squadra. L’app ricorda la visualizzazione. L’icona accanto al timer apre le due rose anche senza azione. Usa la matita per correggere nome, cognome o numero e aggiungere un segno distintivo. Per i vecchi nominativi in un campo unico si presume l’ordine cognome e nome. Correggi le eccezioni dalla matita.
 
-Durante la gara, le modifiche a nomi e maglie e le aggiunte passano alla rosa salvata se la squadra appartiene ancora allo stesso torneo. A partita fermata con Stop, le modifiche dalla distinta riguardano solo quella gara. Le note restano sempre nella singola partita, anche nel backup JSON e alla riapertura da Archivio.
+**Salva in distinta** conserva numero, correzioni e note nella partita. Durante la gara i nuovi giocatori vengono aggiunti alla rosa senza numero. **Salva anche in Squadre** salva la distinta e copia il solo numero nella rosa permanente. Per aggiornare una squadra intera usa **Salva tutti i numeri in Squadre** sotto il suo nome e conferma. I numeri vuoti non cancellano quelli salvati. Lo zero è valido. Per scambiare due maglie libera prima un numero in distinta, completa lo scambio e salva tutti i numeri insieme. Se resta un duplicato, la rosa non cambia. Le note restano nella partita, anche nel backup e in Archivio.
 
 L’anteprima, il testo copiato e il TXT iniziano con `Casa - Ospiti | Campionato`, una riga vuota e gli eventi con minutaggio. Senza campionato appare solo `Casa - Ospiti`. Le note identificative rimangono escluse. Se vuoi un capitolo a zero, registra un evento generale a 00:00.
 

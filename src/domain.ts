@@ -361,23 +361,43 @@ export function saveLineup(
   const team = match[side]
   const current = team.players.find((p) => p.id === player.id)
   const saved = d.teams.find((t) => t.id === team.id)
-  // Never push a historical roster back into the team when editing a note.
-  if (
-    !current ||
-    current.name !== player.name ||
-    current.number !== player.number ||
-    current.surname !== player.surname
-  ) {
-    if (
-      saved &&
-      match.clock.status !== 'stopped' &&
-      saved.leagueId === team.leagueId &&
-      (!current || saved.players.some((p) => p.id === player.id))
-    ) {
-      saveTeamPlayer(d, team.id, player)
-    } else savePlayer(team, player)
-  }
+  savePlayer(team, player)
+  // Register new players as before, without making their match number permanent.
+  if (!current && saved && saved.leagueId === team.leagueId &&
+      match.clock.status !== 'stopped' && !saved.players.some(p => p.id === player.id))
+    savePlayer(saved, { ...player, number: null })
   const key = noteKey(side, player.id)
   if (note.trim()) (match.notes ??= {})[key] = note.trim()
   else if (match.notes) delete match.notes[key]
+}
+
+export function persistNumbers(d: Data, matchId: string, side: Side, playerId?: string) {
+  const match = d.matches.find(m => m.id === matchId)
+  if (!match || d.active !== matchId) throw Error('La partita attiva è cambiata.')
+  const source = match[side]
+  const team = d.teams.find(t => t.id === source.id && t.leagueId === source.leagueId)
+  if (!team) throw Error('Squadra non disponibile in questo campionato.')
+  const numbers = new Map<string, number>()
+  for (const p of source.players) {
+    if (p.number !== null && (playerId === undefined || playerId === p.id))
+      numbers.set(p.id, p.number)
+  }
+  // Validate the final state so exchanges are independent of player order.
+  const used = new Set<number>()
+  let count = 0
+  const players = team.players.map(p => {
+    const next = numbers.get(p.id)
+    const number = next ?? p.number
+    if (number !== null) {
+      if (used.has(number))
+        throw Error('Numero ' + number + ' già assegnato in Squadre. Per uno scambio salva tutti i numeri insieme.')
+      used.add(number)
+    }
+    if (next === undefined) return p
+    count++
+    return { ...p, number: next }
+  })
+  if (!count) throw Error('Nessun giocatore con numero trovato nella rosa salvata.')
+  team.players = players.sort(byShirt)
+  return count
 }

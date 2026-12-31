@@ -4,6 +4,7 @@ import {
   matchPlayers,
   noteKey,
   saveLineup,
+  persistNumbers,
   uid,
   type Match,
   type Player,
@@ -55,6 +56,7 @@ export function Lineup({
   selected?: string
 }) {
   const [edit, setEdit] = useState<Target | null>(null)
+  const [feedback, report] = useState<Partial<Record<Side, string>>>({})
   return (
     <>
       <div className="lineup">
@@ -67,6 +69,33 @@ export function Lineup({
                 {t.name}
                 <small>{t.players.length - absent.length}/{t.players.length}</small>
               </header>
+              {save && (
+                <>
+                  <button
+                    className="softbtn"
+                    style={{ fontSize: 13, padding: '7px 4px' }}
+                    disabled={!t.players.some(p => p.number !== null)}
+                    aria-label={'Salva tutti i numeri di ' + t.name + ' in Squadre'}
+                    onClick={async () => {
+                      if (!window.confirm(t.name + ' · Sovrascrivere i numeri in Squadre? I campi vuoti e le note saranno ignorati.')) return
+                      let count = 0
+                      let error = 'Salvataggio non riuscito.'
+                      const ok = await save(d => {
+                        try {
+                          count = persistNumbers(d, match.id, side)
+                        } catch (e) {
+                          if (e instanceof Error) error = e.message
+                          throw e
+                        }
+                      })
+                      report(prev => ({ ...prev, [side]: ok ? 'Numeri salvati in Squadre: ' + count : error }))
+                    }}
+                  >
+                    Salva tutti i numeri in Squadre
+                  </button>
+                  {feedback[side] && <small role="status">{feedback[side]}</small>}
+                </>
+              )}
               {matchPlayers(t, absent).map((p) => {
                 const missing = absent.includes(p.id)
                 const { surname, given } = parts(p)
@@ -204,11 +233,19 @@ function Editor({
             surname: changed ? surname.trim() : player.surname,
           }
           B(true)
-          if (await save((d) => saveLineup(d, match.id, side, p, note))) close()
+          const permanent = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'team'
+          let message = 'Salvataggio non riuscito.'
+          if (await save(d => {
+            try {
+              saveLineup(d, match.id, side, p, note)
+              if (permanent) persistNumbers(d, match.id, side, p.id)
+            } catch (err) {
+              if (err instanceof Error) message = err.message
+              throw err
+            }
+          })) close()
           else {
-            E(
-              'Salvataggio non riuscito. Verifica anche il numero nella rosa salvata.',
-            )
+            E(message)
             B(false)
           }
         }}
@@ -286,20 +323,30 @@ function Editor({
           ))}
         </div>
         <p className="hint">
-          La nota resta in questa partita e nel backup. Non compare nei
-          capitoli.
+          La nota resta nella partita. Con “Salva anche in Squadre” aggiorni
+          solo il numero nella rosa permanente.
         </p>
         {error && (
           <p role="alert" className="error">
             {error}
           </p>
         )}
-        <button
-          disabled={busy || !surname.trim() || note.length > 160}
-          className="primary"
-        >
-          Salva in distinta
-        </button>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+          <button
+            disabled={busy || !surname.trim() || note.length > 160}
+            className="primary"
+          >
+            Salva in distinta
+          </button>
+          <button
+            className="softbtn"
+            type="submit"
+            value="team"
+            disabled={busy || !surname.trim() || number === '' || note.length > 160}
+          >
+            Salva anche in Squadre
+          </button>
+        </div>
       </form>
     </Modal>
   )
